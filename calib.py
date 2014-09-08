@@ -1,0 +1,113 @@
+# David Rubin
+# iteration variables: i for night, j for lamb, k for spectra
+
+from numpy import *
+import pystan
+import pylab
+import time
+import calib_functions
+from os import getcwd
+import cPickle as pickle
+
+def initfn():
+
+    if the_file == None:
+
+        print "Estimating calibration..."
+        calibs = []
+        for i in range(len(stan_data["obs_fluxes"])):
+            calibs.append(stan_data["obs_fluxes"][i]/aux_info["initial_standards"][aux_info["obs_standard_names"][i]])
+        calibs = array(calibs)
+        print calibs.shape
+        
+        median_calib = median(calibs, axis = 0)
+        print median_calib.shape
+
+
+
+        init = {
+            "est_grays": random.normal(size = stan_data["n_obs"])*0.02,
+            "est_h2o": ones(stan_data["n_night"]*1.)*0.6,
+            "est_o2": ones(stan_data["n_night"]*1.)*0.6,
+            "est_o3": ones(stan_data["n_night"]*1.),
+            "est_tau4000": ones(stan_data["n_night"]*1.)*0.1,
+            "est_p": ones(stan_data["n_night"]*1.)*-1.,
+            "est_ray":  ones(stan_data["n_night"]*1.),
+            
+            "est_standards": array([aux_info["initial_standards"][the_stand] for the_stand in aux_info["standard_names"]]),
+            "est_calibs": array([-2.5*log10(median_calib) for i in range(stan_data["n_night"])]),
+            "est_nu": random.random() + 2.
+        }
+        
+        for i in range(len(init["est_standards"])):
+            if any(isinf(init["est_standards"][i])):
+                print init["est_standards"].shape
+                print init["est_standards"][i].shape
+                
+                print init["est_standards"][i]
+                inds = where(isinf(init["est_standards"][i]))
+                inds_good = where(1 - isinf(init["est_standards"][i]))
+                init["est_standards"][i][inds] = max(init["est_standards"][i][inds_good])
+                print init["est_standards"][i]
+
+
+        for key in init:
+            assert not any(isnan(init[key])), "NaN found in key " + key
+            assert not any(isinf(init[key])), "inf found in key " + key
+
+    else:
+        f = open(the_file)
+        lines = f.read().split('\n')
+        f.close()
+
+        headings = None
+        for line in lines:
+            if len(line.split(",")) > 1000:
+                if headings == None:
+                    headings = line.split(",")
+                else:
+                    parsed = line.split(",")
+        
+        init = {
+            "est_grays": zeros(settings["n_spectra"], dtype=float64),
+            "est_h2o": zeros(settings["n_night"], dtype=float64),
+            "est_o2": zeros(settings["n_night"], dtype=float64),
+            "est_o3": zeros(settings["n_night"], dtype=float64),
+            "est_tau4000": zeros(settings["n_night"], dtype=float64),
+            "est_p": zeros(settings["n_night"], dtype=float64),
+            
+            "est_standards": zeros([len(settings["standard_names"]), settings["n_lamb"]], dtype=float64),
+            "est_calibs": zeros([settings["n_night"], settings["n_lamb"]], dtype=float64),
+            "est_nu": random.random() + 2.
+        }
+
+        for i in range(len(parsed)):
+            subparsed = headings[i].split(".")
+            if init.has_key(subparsed[0]):
+                try:
+                    init[subparsed[0]][tuple([int(item) - 1 for item in subparsed[1:]])] = float(parsed[i])
+                except:
+                    print "Failed to index ", headings[i], init[subparsed[0]].shape
+                    sys.exit(1)
+    return init
+            
+
+the_file = None
+stan_data, settings, aux_info = calib_functions.read_data()
+
+pickle.dump( (stan_data, settings, aux_info), open( "save.pickle", "wb" ) )
+
+
+
+fit = pystan.stan(file="stan_code.txt", data=stan_data,
+                  iter=300, chains=2, n_jobs = 4, sample_file = getcwd() + "/calib_samples.dat",
+                  init = initfn, refresh = 1)
+
+"""
+m = pystan.StanModel(file="stan_code.txt")
+
+fit = m.optimizing(data=stan_data,
+                   sample_file = getcwd() + "/calib_samples.dat",
+                   init = initfn, verbose = True, iter = 10000, algorithm = "LBFGS")
+
+"""

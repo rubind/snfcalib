@@ -1,0 +1,76 @@
+data {
+    int <lower=1> n_obs;
+    int <lower=1> n_night;
+    int <lower=1> n_lamb;
+    int <lower=1> n_standard;
+    int <lower=1> n_fundstandard;
+    int <lower=0> fund_stand_inds[n_fundstandard];
+    
+    vector [n_lamb] h2o_template;
+    vector [n_lamb] o2_template;
+    vector [n_lamb] o3_template;
+    vector [n_lamb] rayleigh_template;
+
+    vector [n_lamb] lambs;
+
+    int <lower=0> obs_standards[n_obs];
+    int <lower=0> obs_nights[n_obs];
+    real <lower=0> obs_gray_errs[n_obs];
+    real <lower=0> obs_airmasses[n_obs];
+
+    vector [n_lamb] obs_fluxes[n_obs];
+    vector [n_lamb] obs_errs[n_obs];
+    vector [n_lamb] obs_fundstandard[n_fundstandard];
+}
+
+
+parameters {
+    real <lower = -10, upper = 10> est_grays [n_obs];
+
+    real <lower = 0, upper = 1> est_h2o [n_night];
+    real <lower = 0, upper = 1> est_o2 [n_night];
+    real <lower = -1, upper = 2> est_o3 [n_night];
+    real <lower = 0, upper = 1> est_tau4000 [n_night];
+    real <lower=-4, upper=2> est_p [n_night];
+    real <lower = -1, upper = 2> est_ray[n_night];
+
+
+    vector <lower = -10, upper = 1000000> [n_lamb] est_standards [n_standard];
+    vector <lower = -10, upper = 2> [n_lamb] est_calibs [n_night];
+
+    real <lower=1, upper = 10> est_nu;
+}
+
+
+transformed parameters {
+   vector [n_lamb] the_model[n_obs];
+
+   for (i in 1:n_obs) {
+       the_model[i] <- est_standards[obs_standards[i] + 1] .* exp(-0.4*log(10.)*(
+		       est_calibs[obs_nights[i] + 1] +
+		       est_grays[i] + 
+		       h2o_template * pow(obs_airmasses[i], 0.6) * est_h2o[obs_nights[i] + 1] +
+		       o2_template * pow(obs_airmasses[i], 0.6) * est_o2[obs_nights[i] + 1] + 
+		       o3_template * obs_airmasses[i] * est_o3[obs_nights[i] + 1] + 
+		       rayleigh_template * obs_airmasses[i] * est_ray[obs_nights[i] + 1] + 
+		       est_tau4000[obs_nights[i] + 1]* obs_airmasses[i] *exp(est_p[obs_nights[i] + 1]*log(lambs/4000.))
+		       // Strange parameterization is for vectorization
+		       ));
+    }
+}
+
+model {
+    for (i in 1:n_obs) {
+        obs_fluxes[i] ~ normal(the_model[i]
+		      , obs_errs[i]);
+    }
+
+    for (i in 1:n_obs) {
+        //est_grays[i] ~ student_t(est_nu, 0, obs_gray_errs[i]);//normal(0, obs_gray_errs[i]);//
+        est_grays[i] ~ normal(0, obs_gray_errs[i]*0.01);
+    }
+
+    for (i in 1:n_fundstandard) {
+        est_standards[fund_stand_inds[i] + 1] ~ normal(obs_fundstandard[i], obs_fundstandard[i]*0.01);
+    }
+}

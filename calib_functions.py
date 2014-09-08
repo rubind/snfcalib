@@ -1,0 +1,431 @@
+# David Rubin
+# iteration variables: i for night, j for lamb, k for spectra
+
+from numpy import *
+import pylab
+from FileRead import readcol, writecol
+import sys
+from copy import deepcopy
+import glob
+from scipy.interpolate import interp1d
+import time
+import cPickle as pickle
+import commands
+import pyfits
+
+def read_params(the_file, not_a_list = []):
+    f = open(the_file)
+    lines = f.read().split('\n')
+    f.close()
+
+    the_dict = {}
+
+    for line in lines:
+        parsed = line.split(None)
+
+        if len(parsed) > 1 and parsed[0][0] != "#":
+            try:
+                if not_a_list.count(parsed[0]):
+                    the_dict[parsed[0]] = eval(parsed[1])
+                    print "Read %s as number" % parsed[0]
+                else:
+                    the_dict[parsed[0]] = [eval(item) for item in parsed[1:]]
+                    print "Read %s as list of numbers" % parsed[0]
+            except:
+                if not_a_list.count(parsed[0]):
+                    the_dict[parsed[0]] = parsed[1]
+                    print "Read %s as string" % parsed[0]
+                else:
+                    the_dict[parsed[0]] = [item for item in parsed[1:]]
+                    print "Read %s as a list of strings" % parsed[0]
+    return the_dict
+
+
+
+def read_file(the_file, columns_or_keys, wavelengths, norm=1):
+    print "Reading ", the_file
+    if the_file.count(".fits"):
+        f = pyfits.open(the_file)
+        print f.info()
+        x_vals = f[1].data[columns_or_keys[0]]
+        y_vals = f[1].data[columns_or_keys[1]]
+        f.close()
+    else:
+        the_data = readcol(the_file, 'f'*(columns_or_keys[1] + 1))
+        x_vals = the_data[columns_or_keys[0]]
+        y_vals = the_data[columns_or_keys[1]]
+        
+    interpfn = interp1d(x_vals, y_vals*norm, kind = 'linear', bounds_error = False, fill_value = 0.)
+    return interpfn(wavelengths)
+
+
+def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb):
+    
+    fluxes = zeros([nlamb], dtype=float64)
+    weights = zeros([nlamb], dtype=float64)
+
+    if the_file2 != None:
+        f = pyfits.open(the_file2)
+
+        if SNIFS_in_counts:
+            fluxes[-len(f[0].data):] = f[0].data/f[0].header["EFFTIME"]
+            weights[-len(f[0].data):] = f[0].header["EFFTIME"]**2. / f[1].data
+        else:
+            fluxes[-len(f[0].data):] = f[0].data
+            weights[-len(f[0].data):] = 1. / f[1].data
+        f.close()
+
+    if the_file4 != None:
+        f = pyfits.open(the_file4)
+        if SNIFS_in_counts:    
+            fluxes[:len(f[0].data)] = f[0].data/f[0].header["EFFTIME"]
+            weights[:len(f[0].data)] = f[0].header["EFFTIME"]**2. / f[1].data
+        else:
+            fluxes[:len(f[0].data)] = f[0].data
+            weights[:len(f[0].data)] = 1. /f[1].data
+
+        f.close()
+
+    return fluxes, weights
+
+
+
+def select_nights_and_files(settings):
+    # Inputs
+    possible_files = array(glob.glob(settings["input_files"]))
+    possible_nights = array([item.split("/")[-1][:6] for item in possible_files])
+    
+    print "Reading targets from fits files..."
+    possible_targets = []
+    possible_airmasses = []
+
+    red_lambs = None
+    blue_lambs = None
+
+    for possible_file in possible_files:
+        f = pyfits.open(possible_file)
+        possible_targets.append(f[0].header["OBJECT"])
+        possible_airmasses.append(f[0].header["AIRMASS"])
+        crval = f[0].header["CRVAL1"]
+        cdelt = f[0].header["CDELT1"]
+        lambs = crval + cdelt*arange(float(len(f[0].data)))
+
+        if crval < 4000:
+            assert all(blue_lambs == lambs) or (blue_lambs == None), "blue_lambs weird! " + possible_file
+            blue_lambs = lambs
+        else:
+            assert all(red_lambs == lambs) or (red_lambs == None), "red_lambs weird! " + possible_file
+            red_lambs = lambs
+        f.close()
+        print ".",
+    print
+
+    possible_targets = array(possible_targets)
+    possible_airmasses = array(possible_airmasses)
+
+    print "Selecting stars..."
+
+    print settings["use_only_these_stars"] 
+    if settings["use_only_these_stars"] != [None]:
+        print "Selecting..."
+        inds = where(
+            [settings["use_only_these_stars"].count(item) > 0 for item in possible_targets])
+        possible_files = possible_files[inds]
+        possible_nights = possible_nights[inds]
+        possible_targets = possible_targets[inds]
+        possible_airmasses = possible_airmasses[inds]
+
+    print "Sorting..."
+    
+    inds = argsort(possible_nights)
+
+    print "Argsorted"
+    possible_nights = possible_nights[inds]
+    possible_files = possible_files[inds]
+    possible_targets = possible_targets[inds]
+    possible_airmasses = possible_airmasses[inds]
+
+    blue_channels = array([item.count("_4_038_100_") for item in possible_files])
+    red_channels = array([item.count("_2_038_100_") for item in possible_files])
+    if not all(blue_channels + red_channels == 1):
+        print "Weird file(s) found!"
+        print possible_files[where(blue_channels + red_channels != 1)]
+        raise NameError("Quitting now!")
+    
+
+    # Outputs
+    aux_info = {"night_names": [], "red_files": [], "blue_files": [], "obs_standard_names": [], "blue_lambs": blue_lambs, "red_lambs": red_lambs}
+    stan_data = {"obs_nights": [], "obs_airmasses": [], "n_night": 0}
+    
+
+    for night in sort(list(set(list(possible_nights)))):        
+        inds = where(possible_nights == night)
+
+        if sum(blue_channels[inds]) > 1 and sum(red_channels[inds]) > 1:
+            print "Found useful night ", night
+            aux_info["night_names"].append(night)
+
+            selected_files = list(possible_files[inds])
+            selected_blues = list(blue_channels[inds])
+            selected_standards = list(possible_targets[inds])
+            selected_airmasses = list(possible_airmasses[inds])
+
+            while selected_files != []:
+                aux_info["obs_standard_names"].append(selected_standards[0])
+                stan_data["obs_airmasses"].append(selected_airmasses[0])
+                stan_data["obs_nights"].append(stan_data["n_night"])
+
+                if selected_blues[0]:
+                    other_file_name = selected_files[0].replace("_4_038_100_", "_2_038_100_")
+                else:
+                    other_file_name = selected_files[0].replace("_2_038_100_", "_4_038_100_")
+
+                if selected_files.count(other_file_name):
+                    if selected_blues[0]:
+                        aux_info["blue_files"].append(selected_files[0])
+                        aux_info["red_files"].append(other_file_name)
+                    else:
+                        aux_info["red_files"].append(selected_files[0])
+                        aux_info["blue_files"].append(other_file_name)
+
+                    del selected_blues[selected_files.index(other_file_name)]
+                    del selected_standards[selected_files.index(other_file_name)]
+                    del selected_airmasses[selected_files.index(other_file_name)]
+                    del selected_files[selected_files.index(other_file_name)]
+                else:
+                    if selected_blues[0]:
+                        aux_info["blue_files"].append(selected_files[0])
+                        aux_info["red_files"].append(None)
+                    else:
+                        aux_info["blue_files"].append(None)
+                        aux_info["red_files"].append(selected_files[0])
+                    
+                del selected_blues[0]
+                del selected_files[0]
+                del selected_standards[0]
+                del selected_airmasses[0]
+
+
+
+            stan_data["n_night"] += 1
+        else:
+            print "Not enough data for night ", night
+
+    for i in range(len(aux_info["red_files"])):
+        print aux_info["blue_files"][i], aux_info["red_files"][i], stan_data["obs_nights"][i], stan_data["obs_airmasses"][i], aux_info["obs_standard_names"][i]
+
+    return aux_info, stan_data
+    
+    
+def read_data():
+    settings = read_params("paramfile.txt", not_a_list = ["uncertainty_floor", "SNIFS_in_counts", "uncertainty_on_fundamental",
+                                                          "bad_list_file", "start_from_samples", "input_files", "fund_standard_suffix"])
+
+    aux_info, stan_data = select_nights_and_files(settings)
+    
+
+    stan_data["lambs"] = concatenate((aux_info["blue_lambs"], aux_info["red_lambs"]))
+    stan_data["n_lamb"] = len(stan_data["lambs"])
+
+    aux_info["standard_names"] = list(set(aux_info["obs_standard_names"]))
+    stan_data["n_standard"] = len(aux_info["standard_names"])
+    stan_data["n_fundstandard"] = len(settings["fund_standard_list"])
+
+    stan_data["obs_fundstandard"] = []
+    stan_data["fund_stand_inds"] = []
+
+    for fund_standard in settings["fund_standard_list"]:
+        print "Reading ", fund_standard
+        flux = read_file("../standards/" + fund_standard + settings["fund_standard_suffix"], [0, 1], stan_data["lambs"], norm =1.e15) # Absolute calibration of a star
+        aux_info[fund_standard] = flux
+        stan_data["obs_fundstandard"].append(flux)
+
+    stan_data["fund_stand_inds"] = [aux_info["standard_names"].index(item) for item in settings["fund_standard_list"]]
+    stan_data["obs_standards"] = [aux_info["standard_names"].index(item) for item in aux_info["obs_standard_names"]]
+
+    # Now read atmosphere components
+
+
+    stan_data["rayleigh_template"] = read_file("../atmosphere/atmosphericExtinction.txt", [0, 3], wavelengths = stan_data["lambs"])
+    stan_data["o3_template"] = read_file("../atmosphere/atmosphericExtinction.txt", [0, 4], wavelengths = stan_data["lambs"])
+    stan_data["o2_template"] = read_file("../atmosphere/tellurics.txt", [0, 2], wavelengths = stan_data["lambs"])
+    stan_data["h2o_template"] = read_file("../atmosphere/tellurics.txt", [0, 1], wavelengths = stan_data["lambs"])
+
+
+    print "Reading in spectra..."
+
+    stan_data["obs_fluxes"] = []
+    stan_data["obs_gray_errs"] = []
+    weights = []
+
+    for blue_file, red_file, standard_name in zip(aux_info["blue_files"], aux_info["red_files"], aux_info["obs_standard_names"]):
+        print "Reading ", blue_file, red_file
+        #snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb)
+        flux, weight = read_snf_fits(the_file2 = red_file, the_file4 = blue_file, SNIFS_in_counts = settings["SNIFS_in_counts"], nlamb = stan_data["n_lamb"])
+
+        stan_data["obs_fluxes"].append(flux)
+        weights.append(weight/(1. + weight*(flux*settings["uncertainty_floor"])**2.)
+                                   )
+        stan_data["obs_gray_errs"].append(0.02 + 0.01*(standard_name[:2] == "HR") + 0.01*(standard_name[:2] == "HD"))
+
+
+
+    # Set settings
+
+
+    max_flux = array(stan_data["obs_fluxes"]).max()
+    print "max_flux", max_flux
+    stan_data["obs_errs"] = 1./sqrt(array(weights))
+    bad_inds = where(isnan(stan_data["obs_errs"]) + isinf(stan_data["obs_errs"]))
+    stan_data["obs_errs"][bad_inds] = max_flux*100.
+
+    stan_data["n_obs"] = len(stan_data["obs_fluxes"])
+
+    print "Reading initial standards..."
+    aux_info["initial_standards"] = {}
+    for standard in aux_info["standard_names"]:
+        try:
+            print "Reading initial standard ", standard
+            std_flux = read_file("../standards/" + standard + ".fits", ["WAVELENGTH", "FLUX"], stan_data["lambs"], norm =1.e15)
+        except:
+            print "Something went wrong! Trying ascii file! ", standard
+            std_flux = read_file("../standards/" + standard + ".ascii", [0,1], stan_data["lambs"], norm =1.e15)
+        aux_info["initial_standards"][standard] = std_flux        
+
+    return stan_data, settings, aux_info
+
+
+
+
+def model_fn(parsed, the_data, settings):
+    models = []
+    
+
+    for k in range(settings["n_spectra"]):
+        std_estimate = parsed[the_data["standards"][k]]
+        airmass = the_data["airmass"][k]
+        
+
+        this_night = the_data["nights"][k]
+        calib = parsed["ergs_to_counts"][this_night]
+        ps4 = parsed["power_scale_4000"][this_night]
+        ps10 = sign(ps4)*parsed["power_scale_10000"][this_night]**2.
+        O3 = parsed["O3"][this_night]
+        O2 = parsed["O2"][this_night]
+        H2O = parsed["H2O"][this_night]
+
+        power_law = ps4*(stan_data["lambs"]/4000.)**(log(abs(ps4/ps10))/log(4000./10000.))
+
+
+        this_model = std_estimate*calib*10.**(-0.4*(
+            parsed["master_gray_scale"]
+            + parsed["gray_scales"][k]
+            + airmass*the_data["rayleigh_template"]
+            + airmass*O3*the_data["O3_template"]
+            + airmass*power_law
+            + O2*the_data["O2_template"]*airmass**0.6
+            + H2O*the_data["H2O_template"]*airmass**0.6
+            
+            ))
+
+        models.append(this_model)
+    return array(models)
+
+
+def read_from_samples(sample_file, line_indices = [-7]):
+    f = open(sample_file)
+    lines = f.read().split('\n')
+    f.close()
+
+
+    headings = []
+    dimensions = {}
+
+    ind = 0
+    while headings == []:
+        line = lines[ind]
+        ind += 1
+        parsed = line.split(",")
+        
+        if len(parsed) > 10:
+            for item in parsed[6:]:
+                base_var = item.split(".")[0]
+                
+                if item.count("."):
+                    item_pos = array([int(pos) for pos in item.split(".")[1:]])
+                else:
+                    item_pos = 1
+                    
+
+                if dimensions.has_key(base_var) == False:
+                    dimensions[base_var] = item_pos
+                else:
+                    dimensions[base_var] = maximum(dimensions[base_var], item_pos)
+
+                headings.append(item)
+
+    samples = {}
+    for key in dimensions:
+        try:
+            this_dim = concatenate(([len(line_indices)], dimensions[key]))
+        except:
+            this_dim = [len(line_indices), 1]
+        print "key, this_dim ", key, this_dim
+        samples[key] = zeros(this_dim, dtype=float64)
+        print "key, shape ", key, samples[key].shape
+
+
+    for i in range(len(line_indices)):
+        parsed = lines[line_indices[i]].split(",")
+
+        for item, heading in zip(parsed[6:], headings):
+            if heading.count("."):
+                item_pos = tuple([i] + [int(pos)-1 for pos in heading.split(".")[1:]])
+            else:
+                item_pos = (i, 1-1)
+            
+            samples[heading.split(".")[0]][item_pos] = float(item)
+
+    return samples
+
+
+def standards_to_txt(sample_file, stan_data, aux_info, line_indices = [-7]):
+    samples = read_from_samples(sample_file, line_indices)
+
+    import commands
+    commands.getoutput("rm -fr standards_txt")
+    commands.getoutput("mkdir standards_txt")
+
+    for i in range(stan_data["n_standard"]):
+        stand = aux_info["standard_names"][i]
+        mean_stand = samples["est_standards"][:,i,:]
+        print mean_stand.shape
+        mean_stand = mean(mean_stand, axis = 0)
+        print mean_stand.shape
+        writecol("standards_txt/%s.txt" % stand, [stan_data["lambs"], mean_stand])
+
+        
+        
+
+"""
+import pylab
+
+data = read_from_samples("calib_samples.dat_1.csv")
+
+print data["est_standards"].shape
+for i in range(len(data["est_standards"][0])):
+    this_stand = data["est_standards"][0,i,:]
+    ref_stand = data["est_standards"][0,5,:]
+    pylab.subplot(len(data["est_standards"][0])/2, 2, i+1)
+    pylab.plot(this_stand/ref_stand, label = str(i) + "_" + str(mean(this_stand)) , color = (0.7, 0.7, 0.7))
+    pylab.plot(arange(len(this_stand)), median(this_stand/ref_stand)*ones(len(this_stand)), label = str(i) + "_" + str(mean(this_stand)) , color = (0.7, 0.7, 0.7))
+    for j in range(0, len(this_stand)-101, 100):
+        pylab.plot(j+50, mean(this_stand[j:j+100])/mean(ref_stand[j:j+100]), '.', color = 'k')
+
+
+pylab.legend(loc = 'best')
+pylab.show()
+
+
+
+"""
