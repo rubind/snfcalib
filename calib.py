@@ -32,7 +32,7 @@ def initfn():
             "est_o3": ones(stan_data["n_night"]*1.),
             "est_tau4000": ones(stan_data["n_night"]*1.)*0.1,
             "est_p": ones(stan_data["n_night"]*1.)*-1.,
-            "est_ray":  ones(stan_data["n_night"]*1.),
+            "est_ray":  1.,
             
             "est_standards": array([aux_info["initial_standards"][the_stand] for the_stand in aux_info["standard_names"]]),
             "est_calibs": array([-2.5*log10(median_calib) for i in range(stan_data["n_night"])]),
