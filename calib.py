@@ -99,12 +99,12 @@ pickle.dump( (stan_data, settings, aux_info), open( "save.pickle", "wb" ) )
 
 
 
-fit = pystan.stan(file="stan_code.txt", data=stan_data,
-                  iter=300, chains=2, n_jobs = 4, sample_file = getcwd() + "/calib_samples.dat",
+fit = pystan.stan(file="../stan_code.txt", data=stan_data,
+                  iter=300, chains=1, n_jobs = 1, sample_file = getcwd() + "/calib_samples.dat",
                   init = initfn, refresh = 1)
 
 """
-m = pystan.StanModel(file="stan_code.txt")
+m = pystan.StanModel(file="../stan_code.txt")
 
 fit = m.optimizing(data=stan_data,
                    sample_file = getcwd() + "/calib_samples.dat",
