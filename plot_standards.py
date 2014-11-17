@@ -2,6 +2,7 @@ from numpy import *
 import pylab
 from matplotlib.colors import hsv_to_rgb
 import sys
+import cPickle as pickle
 
 def plot_iteration(parsed, headings, color, substandard = None, mag = False):
     if substandard == None:
@@ -18,6 +19,7 @@ def plot_iteration(parsed, headings, color, substandard = None, mag = False):
     
     for i in range(len_i):
         pylab.subplot(len_i, 1, i+1)
+        pylab.title(aux_info["standard_names"][i])
         if mag == False:
             pylab.plot(standards[i] - substandard[i], color = color)
         else:
@@ -156,6 +158,8 @@ while len(headings) < 1000:
     i += 1
 
 print len_i, len_j, len_n
+
+(stan_data, settings, aux_info) = pickle.load(open( "save.pickle", "rb" ) )
 
 
 pylab.figure(figsize = (10, len_i*4))
