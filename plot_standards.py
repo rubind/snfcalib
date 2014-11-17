@@ -3,7 +3,7 @@ import pylab
 from matplotlib.colors import hsv_to_rgb
 import sys
 
-def plot_iteration(parsed, headings, color, substandard = None):
+def plot_iteration(parsed, headings, color, substandard = None, mag = False):
     if substandard == None:
         substandard = [0]*len_i
 
@@ -18,7 +18,11 @@ def plot_iteration(parsed, headings, color, substandard = None):
     
     for i in range(len_i):
         pylab.subplot(len_i, 1, i+1)
-        pylab.plot(standards[i] - substandard[i], color = color)
+        if mag == False:
+            pylab.plot(standards[i] - substandard[i], color = color)
+        else:
+            pylab.plot(-2.5*log10(standards[i]/substandard[i]), color = color)
+
     return standards
 
 def hist_atm(parsed, headings):
@@ -43,22 +47,36 @@ def hist_atm(parsed, headings):
             est_ps.append(float(item))
 
 
+    
     pylab.figure(figsize = (6, 15))
+    
 
     pylab.subplot(5,1,1)
-    pylab.hist(est_h2os, bins = arange(min(est_h2os) - 0.1, max(est_h2os) + 0.1, 0.05*(max(est_h2os) - min(est_h2os))))
+    try:
+        pylab.hist(est_h2os, bins = arange(min(est_h2os) - 0.1, max(est_h2os) + 0.1, 0.05*(max(est_h2os) - min(est_h2os))))
+    except:
+        print "Couldn't make h2o hist!", est_h2os
     pylab.title("H2O")
 
     pylab.subplot(5,1,2)
-    pylab.hist(est_o2s, bins = arange(min(est_o2s) - 0.1, max(est_o2s) + 0.1, 0.05*(max(est_o2s) - min(est_o2s))))
+    try:
+        pylab.hist(est_o2s, bins = arange(min(est_o2s) - 0.1, max(est_o2s) + 0.1, 0.05*(max(est_o2s) - min(est_o2s))))
+    except:
+        print "Couldn't make o2 hist!", est_o2s
     pylab.title("O2")
 
     pylab.subplot(5,1,3)
-    pylab.hist(est_o3s, bins = arange(min(est_o3s) - 0.1, max(est_o3s) + 0.1, 0.05*(max(est_o3s) - min(est_o3s))))
+    try:
+        pylab.hist(est_o3s, bins = arange(min(est_o3s) - 0.1, max(est_o3s) + 0.1, 0.05*(max(est_o3s) - min(est_o3s))))
+    except:
+        print "Couldn't make o3 hist!", est_o3s
     pylab.title("O3")
 
     pylab.subplot(5,1,4)
-    pylab.hist(est_tau_4000s, bins = arange(min(est_tau_4000s) - 0.1, max(est_tau_4000s) + 0.1, 0.05*(max(est_tau_4000s) - min(est_tau_4000s))))
+    try:
+        pylab.hist(est_tau_4000s, bins = arange(min(est_tau_4000s) - 0.1, max(est_tau_4000s) + 0.1, 0.05*(max(est_tau_4000s) - min(est_tau_4000s))))
+    except:
+        print "Couldn't make tau hist!", est_tau_4000s
     pylab.title("tau 4000")
 
     pylab.subplot(5,1,5)
@@ -157,6 +175,16 @@ plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'g', subst
 plot_iteration(lines[-2].split(","), headings, color = 'b', substandard = standards_0)
 
 pylab.savefig("standards_sub0.pdf")
+pylab.close()
+
+
+pylab.figure(figsize = (10, len_i*4))
+
+plot_iteration(lines[i].split(","), headings, color = 'r', substandard = standards_0, mag = True)
+plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'g', substandard = standards_0, mag = True)
+plot_iteration(lines[-2].split(","), headings, color = 'b', substandard = standards_0, mag = True)
+
+pylab.savefig("standards_mag0.pdf")
 pylab.close()
 
 
