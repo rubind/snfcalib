@@ -4,6 +4,7 @@ import cPickle as pickle
 from calib_functions import read_from_samples, standards_to_txt, model_fn
 import sys
 import pylab
+import commands
 
 def NMAD(the_vals):
     good_inds = where(1 - isinf(the_vals) + isnan(the_vals))
@@ -42,8 +43,15 @@ pylab.savefig("NMAD_vs_wave.pdf")
 pylab.close()
 
 
+f = open("large_resid.txt", 'w')
+
 for i in range(stan_data["n_obs"]):
     
-    magresid = -2.5*log10(resid[i])
-    if NMAD(magresid) > 0.05:
-        print i, NMAD(magresid)
+    if NMAD(resid[i]) > 0.08 or abs(samples["est_grays"][0][i]) > 1:
+        print i, NMAD(resid[i]), samples["est_grays"][0][i], aux_info["obs_standard_names"][i], aux_info["blue_files"][i]
+        if aux_info["blue_files"][i] != None:
+            f.write(aux_info["blue_files"][i].split("/")[-1] + '\n')
+        if aux_info["red_files"][i] != None:
+            f.write(aux_info["red_files"][i].split("/")[-1] + '\n')
+f.close()
+
