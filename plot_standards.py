@@ -21,9 +21,9 @@ def plot_iteration(parsed, headings, color, substandard = None, mag = False):
         pylab.subplot(len_i, 1, i+1)
         pylab.title(aux_info["standard_names"][i])
         if mag == False:
-            pylab.plot(standards[i] - substandard[i], color = color)
+            pylab.plot(stan_data["lambs"], standards[i] - substandard[i], color = color)
         else:
-            pylab.plot(-2.5*log10(standards[i]/substandard[i]), color = color)
+            pylab.plot(stan_data["lambs"], -2.5*log10(standards[i]/substandard[i]), color = color)
 
     return standards
 
@@ -103,11 +103,11 @@ def plot_calib(parsed, headings):
     for i in range(len_n):
         the_color = hsv_to_rgb(array([[[i/float(len_n)*0.9, 1,1]]]))[0,0]
         print the_color
-        pylab.plot(calibs[i], color = the_color)
+        pylab.plot(stan_data["lambs"], calibs[i], color = the_color)
     pylab.subplot(2,1,2)
     for i in range(len_n):
         the_color = hsv_to_rgb(array([[[i/float(len_n)*0.9, 1,1]]]))[0,0]
-        pylab.plot(calibs[i] - mean(calibs, axis = 0), color = the_color)
+        pylab.plot(stan_data["lambs"], calibs[i] - mean(calibs, axis = 0), color = the_color)
 
     pylab.savefig("calibs.pdf")
     pylab.close()
@@ -169,7 +169,7 @@ print len_i, len_j, len_n
 pylab.figure(figsize = (20, len_i*4))
 
 standards_0 = plot_iteration(lines[i].split(","), headings, color = 'r')
-plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'cyan')
+plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'orange')
 plot_iteration(lines[-2].split(","), headings, color = 'b')
 
 pylab.savefig("standards.pdf")
@@ -179,7 +179,7 @@ pylab.close()
 pylab.figure(figsize = (20, len_i*4))
 
 plot_iteration(lines[i].split(","), headings, color = 'r', substandard = standards_0)
-plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'cyan', substandard = standards_0)
+plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'orange', substandard = standards_0)
 plot_iteration(lines[-2].split(","), headings, color = 'b', substandard = standards_0)
 
 pylab.savefig("standards_sub0.pdf")
@@ -189,7 +189,7 @@ pylab.close()
 pylab.figure(figsize = (20, len_i*4))
 
 plot_iteration(lines[i].split(","), headings, color = 'r', substandard = standards_0, mag = True)
-plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'cyan', substandard = standards_0, mag = True)
+plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'orange', substandard = standards_0, mag = True)
 plot_iteration(lines[-2].split(","), headings, color = 'b', substandard = standards_0, mag = True)
 
 pylab.savefig("standards_mag0.pdf")
