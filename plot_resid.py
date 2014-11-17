@@ -6,7 +6,7 @@ import sys
 import pylab
 
 def NMAD(the_vals):
-    good_inds = where(not(isinf(the_vals) + isnan(the_vals)))
+    good_inds = where(1 - isinf(the_vals) + isnan(the_vals))
     new_vals = the_vals[good_inds]
     return 1.4826*median(abs(new_vals) - median(new_vals))
     
@@ -33,7 +33,17 @@ for i in range(stan_data["n_obs"])[:12]:
                )
 """
 
+resid = -2.5*log10(stan_data["obs_fluxes"]/the_model)
+print resid.shape
+
+for i in range(stan_data["n_lamb"]):
+    pylab.plot(stan_data["lambs"][i], NMAD(resid[:,i]), '.', color = 'b')
+pylab.savefig("NMAD_vs_wave.pdf")
+pylab.close()
+
+
 for i in range(stan_data["n_obs"]):
     
-    resid = -2.5*log10(stan_data["obs_fluxes"][i]/the_model[i])
-    print i, NMAD(resid)
+    magresid = -2.5*log10(resid[i])
+    if NMAD(magresid) > 0.05:
+        print i, NMAD(magresid)

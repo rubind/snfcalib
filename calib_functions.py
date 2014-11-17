@@ -306,10 +306,6 @@ def model_fn(parsed, the_data, settings):
     models = []
     
 
-    print parsed["est_standards"]
-    print parsed["est_standards"][0].shape
-    print parsed["est_standards"][0][0].shape
-
     for k in range(the_data["n_obs"]):
         std_estimate = parsed["est_standards"][0][  the_data["obs_standards"][k]   ]
         airmass = the_data["obs_airmasses"][k]
@@ -324,14 +320,6 @@ def model_fn(parsed, the_data, settings):
         rayl = parsed["est_ray"][0]
 
         power_law = ps4*(the_data["lambs"]/4000.)**psP
-
-
-        print std_estimate.shape
-        print calib.shape
-        print airmass
-        print rayl
-        print H2O
-        print the_data["h2o_template"].shape
 
         this_model = std_estimate*10.**(-0.4*(calib
             + parsed["est_grays"][0][k]
