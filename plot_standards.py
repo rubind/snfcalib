@@ -126,12 +126,16 @@ def hist_gray(parsed, headings):
             est_nu = float(item)
 
     pylab.figure(figsize = (6, 8))
-
     pylab.hist(est_grays, bins = arange(-100., 100., 0.02))
     pylab.title("nu %.3f " % est_nu)
     pylab.savefig("grays.pdf")
     pylab.close()
 
+    pylab.figure(figsize = (6, 8))
+    pylab.hist(est_grays, bins = arange(-1., 1., 0.02))
+    pylab.title("nu %.3f " % est_nu)
+    pylab.savefig("grays_zoom.pdf")
+    pylab.close()
 
 
 f = open(sys.argv[1])
@@ -162,30 +166,30 @@ print len_i, len_j, len_n
 (stan_data, settings, aux_info) = pickle.load(open( "save.pickle", "rb" ) )
 
 
-pylab.figure(figsize = (10, len_i*4))
+pylab.figure(figsize = (20, len_i*4))
 
 standards_0 = plot_iteration(lines[i].split(","), headings, color = 'r')
-plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'g')
+plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'cyan')
 plot_iteration(lines[-2].split(","), headings, color = 'b')
 
 pylab.savefig("standards.pdf")
 pylab.close()
 
 
-pylab.figure(figsize = (10, len_i*4))
+pylab.figure(figsize = (20, len_i*4))
 
 plot_iteration(lines[i].split(","), headings, color = 'r', substandard = standards_0)
-plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'g', substandard = standards_0)
+plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'cyan', substandard = standards_0)
 plot_iteration(lines[-2].split(","), headings, color = 'b', substandard = standards_0)
 
 pylab.savefig("standards_sub0.pdf")
 pylab.close()
 
 
-pylab.figure(figsize = (10, len_i*4))
+pylab.figure(figsize = (20, len_i*4))
 
 plot_iteration(lines[i].split(","), headings, color = 'r', substandard = standards_0, mag = True)
-plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'g', substandard = standards_0, mag = True)
+plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'cyan', substandard = standards_0, mag = True)
 plot_iteration(lines[-2].split(","), headings, color = 'b', substandard = standards_0, mag = True)
 
 pylab.savefig("standards_mag0.pdf")

@@ -39,6 +39,7 @@ print resid.shape
 
 for i in range(stan_data["n_lamb"]):
     pylab.plot(stan_data["lambs"][i], NMAD(resid[:,i]), '.', color = 'b')
+pylab.ylim([0, pylab.ylim()[1]])
 pylab.savefig("NMAD_vs_wave.pdf")
 pylab.close()
 
