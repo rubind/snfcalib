@@ -306,30 +306,40 @@ def model_fn(parsed, the_data, settings):
     models = []
     
 
-    for k in range(settings["n_spectra"]):
-        std_estimate = parsed[the_data["standards"][k]]
-        airmass = the_data["airmass"][k]
+    print parsed["est_standards"]
+    print parsed["est_standards"][0].shape
+    print parsed["est_standards"][0][0].shape
+
+    for k in range(the_data["n_obs"]):
+        std_estimate = parsed["est_standards"][0][  the_data["obs_standards"][k]   ]
+        airmass = the_data["obs_airmasses"][k]
+        this_night = the_data["obs_nights"][k]
         
+        calib = parsed["est_calibs"][0][this_night]
+        ps4 = parsed["est_tau4000"][0][this_night]
+        psP = parsed["est_p"][0][this_night]
+        O3 = parsed["est_o3"][0][this_night]
+        O2 = parsed["est_o2"][0][this_night]
+        H2O = parsed["est_h2o"][0][this_night]
+        rayl = parsed["est_ray"][0]
 
-        this_night = the_data["nights"][k]
-        calib = parsed["ergs_to_counts"][this_night]
-        ps4 = parsed["power_scale_4000"][this_night]
-        ps10 = sign(ps4)*parsed["power_scale_10000"][this_night]**2.
-        O3 = parsed["O3"][this_night]
-        O2 = parsed["O2"][this_night]
-        H2O = parsed["H2O"][this_night]
-
-        power_law = ps4*(stan_data["lambs"]/4000.)**(log(abs(ps4/ps10))/log(4000./10000.))
+        power_law = ps4*(the_data["lambs"]/4000.)**psP
 
 
-        this_model = std_estimate*calib*10.**(-0.4*(
-            parsed["master_gray_scale"]
-            + parsed["gray_scales"][k]
-            + airmass*the_data["rayleigh_template"]
-            + airmass*O3*the_data["O3_template"]
+        print std_estimate.shape
+        print calib.shape
+        print airmass
+        print rayl
+        print H2O
+        print the_data["h2o_template"].shape
+
+        this_model = std_estimate*10.**(-0.4*(calib
+            + parsed["est_grays"][0][k]
+            + airmass*the_data["rayleigh_template"]*rayl
+            + airmass*O3*the_data["o3_template"]
             + airmass*power_law
-            + O2*the_data["O2_template"]*airmass**0.6
-            + H2O*the_data["H2O_template"]*airmass**0.6
+            + O2*the_data["o2_template"]*airmass**0.6
+            + H2O*the_data["h2o_template"]*airmass**0.6
             
             ))
 
