@@ -1,6 +1,4 @@
 # David Rubin
-# iteration variables: i for night, j for lamb, k for spectra
-
 from numpy import *
 import pylab
 from FileRead import readcol, writecol
@@ -93,8 +91,9 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb):
 def select_nights_and_files(settings):
     # Inputs
     possible_files = array(glob.glob(settings["input_files"]))
-    possible_nights = array([item.split("/")[-1][:6] for item in possible_files])
+    possible_nights = array([item.split("/")[-1].replace("spec_P", "")[:6] for item in possible_files])
     
+        
     print "Reading targets from fits files..."
     possible_targets = []
     possible_airmasses = []
@@ -145,8 +144,8 @@ def select_nights_and_files(settings):
     possible_targets = possible_targets[inds]
     possible_airmasses = possible_airmasses[inds]
 
-    blue_channels = array([item.count("_4_038_100_") for item in possible_files])
-    red_channels = array([item.count("_2_038_100_") for item in possible_files])
+    blue_channels = array([item.count(settings["blue_name"]) for item in possible_files])
+    red_channels = array([item.count(settings["red_name"]) for item in possible_files])
     if not all(blue_channels + red_channels == 1):
         print "Weird file(s) found!"
         print possible_files[where(blue_channels + red_channels != 1)]
@@ -176,9 +175,9 @@ def select_nights_and_files(settings):
                 stan_data["obs_nights"].append(stan_data["n_night"])
 
                 if selected_blues[0]:
-                    other_file_name = selected_files[0].replace("_4_038_100_", "_2_038_100_")
+                    other_file_name = selected_files[0].replace(settings["blue_name"], settings["red_name"])
                 else:
-                    other_file_name = selected_files[0].replace("_2_038_100_", "_4_038_100_")
+                    other_file_name = selected_files[0].replace(settings["red_name"], settings["blue_name"])
 
                 if selected_files.count(other_file_name):
                     if selected_blues[0]:
@@ -219,7 +218,13 @@ def select_nights_and_files(settings):
     
 def read_data():
     settings = read_params("paramfile.txt", not_a_list = ["uncertainty_floor", "SNIFS_in_counts", "uncertainty_on_fundamental",
-                                                          "bad_list_file", "start_from_samples", "input_files", "fund_standard_suffix"])
+                                                          "bad_list_file", "start_from_samples", "input_files", "fund_standard_suffix", "blue_name", "red_name", "run_mcmc"])
+
+    if not settings.has_key("blue_name"):
+        settings["blue_name"] = "_4_038_100_"
+        settings["red_name"] = "_2_038_100_"
+    if not settings.has_key("run_mcmc"):
+        settings["run_mcmc"] = True
 
     aux_info, stan_data = select_nights_and_files(settings)
     

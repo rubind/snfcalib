@@ -98,16 +98,15 @@ stan_data, settings, aux_info = calib_functions.read_data()
 pickle.dump( (stan_data, settings, aux_info), open( "save.pickle", "wb" ) )
 
 
+if settings["runmcmc"]:
+    pystan.stan(file="../stan_code.txt", data=stan_data,
+                iter=20000, chains=2, n_jobs = 2, sample_file = getcwd() + "/calib_samples.dat", pars = ["est_nu", "est_p"],
+                init = initfn, refresh = 1)
 
-fit = pystan.stan(file="../stan_code.txt", data=stan_data,
-                  iter=300, chains=1, n_jobs = 1, sample_file = getcwd() + "/calib_samples.dat",
-                  init = initfn, refresh = 1)
+else:
+    m = pystan.StanModel(file="../stan_code.txt")
+    
+    fit = m.optimizing(data=stan_data,
+                       sample_file = getcwd() + "/calib_samples.dat",
+                       init = initfn, verbose = True, iter = 10000, algorithm = "LBFGS")
 
-"""
-m = pystan.StanModel(file="../stan_code.txt")
-
-fit = m.optimizing(data=stan_data,
-                   sample_file = getcwd() + "/calib_samples.dat",
-                   init = initfn, verbose = True, iter = 10000, algorithm = "LBFGS")
-
-"""
