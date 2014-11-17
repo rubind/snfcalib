@@ -89,8 +89,19 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb):
 
 
 def select_nights_and_files(settings):
+    if settings["bad_list_file"] != None:
+        print "Reading bad_list_file"
+        bad_fits_files = readcol(settings["bad_list_file"], 'a')
+        print "bad_fits_files ", bad_fits_files
+    else:
+        bad_fits_files = []
+    
     # Inputs
     possible_files = array(glob.glob(settings["input_files"]))
+    print "Read ", len(possible_files)
+    possible_files = [item for item in possible_files if (bad_fits_files.count(item.split("/")[-1]) == 0)]
+    print "Excluding bad ", len(possible_files)
+
     possible_nights = array([item.split("/")[-1].replace("spec_P", "")[:6] for item in possible_files])
     
         
@@ -225,6 +236,8 @@ def read_data():
         settings["red_name"] = "_2_038_100_"
     if not settings.has_key("run_mcmc"):
         settings["run_mcmc"] = True
+    if not settings.has_key("bad_list_file"):
+        settings["bad_list_file"] = None
 
     aux_info, stan_data = select_nights_and_files(settings)
     
