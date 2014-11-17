@@ -91,15 +91,15 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb):
 def select_nights_and_files(settings):
     if settings["bad_list_file"] != None:
         print "Reading bad_list_file"
-        bad_fits_files = readcol(settings["bad_list_file"], 'a')
+        bad_fits_files = readcol(settings["bad_list_file"], 'a')[0]
         print "bad_fits_files ", bad_fits_files
     else:
         bad_fits_files = []
     
     # Inputs
-    possible_files = array(glob.glob(settings["input_files"]))
+    possible_files = glob.glob(settings["input_files"])
     print "Read ", len(possible_files)
-    possible_files = [item for item in possible_files if (bad_fits_files.count(item.split("/")[-1]) == 0)]
+    possible_files = array([item for item in possible_files if (bad_fits_files.count(item.split("/")[-1]) == 0)])
     print "Excluding bad ", len(possible_files)
 
     possible_nights = array([item.split("/")[-1].replace("spec_P", "")[:6] for item in possible_files])
