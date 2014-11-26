@@ -21,6 +21,8 @@ data {
     vector [n_lamb] obs_fluxes[n_obs];
     vector [n_lamb] obs_errs[n_obs];
     vector [n_lamb] obs_fundstandard[n_fundstandard];
+
+    int robust_gray;
 }
 
 
@@ -63,9 +65,15 @@ model {
 		      , obs_errs[i]);
     }
 
-    for (i in 1:n_obs) {
-        est_grays[i] ~ student_t(est_nu, 0, obs_gray_errs[i]);
-        //est_grays[i] ~ normal(0, obs_gray_errs[i]*0.01);
+
+    if (robust_gray == 1) {
+        for (i in 1:n_obs) {
+           est_grays[i] ~ student_t(est_nu, 0, obs_gray_errs[i]);
+	}
+    } else {
+        for (i in 1:n_obs) {
+           est_grays[i] ~ normal(0, obs_gray_errs[i]);
+        }
     }
 
     for (i in 1:n_fundstandard) {
