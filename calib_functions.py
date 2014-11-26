@@ -229,7 +229,7 @@ def select_nights_and_files(settings):
     
 def read_data():
     settings = read_params("paramfile.txt", not_a_list = ["uncertainty_floor", "SNIFS_in_counts", "uncertainty_on_fundamental",
-                                                          "bad_list_file", "start_from_samples", "input_files", "fund_standard_suffix", "blue_name", "red_name", "run_mcmc"])
+                                                          "bad_list_file", "start_from_samples", "input_files", "fund_standard_suffix", "blue_name", "red_name", "run_mcmc", "robust_gray"])
 
     if not settings.has_key("blue_name"):
         settings["blue_name"] = "_4_038_100_"
@@ -251,6 +251,12 @@ def read_data():
 
     stan_data["obs_fundstandard"] = []
     stan_data["fund_stand_inds"] = []
+
+    if settings.has_key("robust_gray"):
+        stan_data["robust_gray"] = settings["robust_gray"]
+    else:
+        stan_data["robust_gray"] = 1
+                
 
     for fund_standard in settings["fund_standard_list"]:
         print "Reading ", fund_standard
