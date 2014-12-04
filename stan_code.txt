@@ -59,24 +59,25 @@ model {
     }
 
     
+    print ("Grays:");
+
     for (i in 1:n_obs) {
         implied_grays[i] <- dot_product(the_model[i] ./ obs_errs[i], obs_fluxes[i] ./ obs_errs[i])/dot_product(the_model[i] ./ obs_errs[i], the_model[i] ./ obs_errs[i]);
-
 
         obs_fluxes[i] ~ normal(implied_grays[i] * the_model[i]
 		      , obs_errs[i]);
 
-
+        print (implied_grays[i]);
     }
 
 
     if (robust_gray == 1) {
         for (i in 1:n_obs) {
-           0 ~ student_t(est_nu, -2.5*log10(implied_grays[i]), obs_gray_errs[i]);
+           0 ~ student_t(est_nu, -1.25*log10(implied_grays[i]^2), obs_gray_errs[i]);
 	}
     } else {
         for (i in 1:n_obs) {
-           0 ~ normal(-2.5*log10(implied_grays[i]), obs_gray_errs[i]);
+           0 ~ normal(-1.25*log10(implied_grays[i]^2), obs_gray_errs[i]); //We square this to ensure that it's positive
         }
     }
 
