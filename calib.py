@@ -17,6 +17,7 @@ def initfn():
         calibs = []
         for i in range(len(stan_data["obs_fluxes"])):
             calibs.append(stan_data["obs_fluxes"][i]/aux_info["initial_standards"][aux_info["obs_standard_names"][i]])
+            
         calibs = array(calibs)
         print calibs.shape
         

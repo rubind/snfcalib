@@ -68,7 +68,7 @@ model {
 		      , obs_errs[i]);
 
         if (abs(log(implied_grays[i])) > 1) {
-            print (implied_grays[i], i);
+            print (implied_grays[i], "ind ", i);
         }
     }
 
