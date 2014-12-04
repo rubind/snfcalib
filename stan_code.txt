@@ -59,7 +59,7 @@ model {
     }
 
     
-    print ("Grays:");
+
 
     for (i in 1:n_obs) {
         implied_grays[i] <- dot_product(the_model[i] ./ obs_errs[i], obs_fluxes[i] ./ obs_errs[i])/dot_product(the_model[i] ./ obs_errs[i], the_model[i] ./ obs_errs[i]);
@@ -68,7 +68,7 @@ model {
 		      , obs_errs[i]);
 
         if (abs(log(implied_grays[i])) > 1) {
-            print (implied_grays[i], "ind ", i);
+            print ("large gray ", implied_grays[i], " ind ", i);
         }
     }
 

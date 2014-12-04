@@ -44,7 +44,7 @@ pylab.savefig("NMAD_vs_wave.pdf")
 pylab.close()
 
 
-f = open("large_resid.txt", 'w')
+f = open("large_resid.txt", 'a')
 
 for i in range(stan_data["n_obs"]):
     
