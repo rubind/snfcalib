@@ -10,6 +10,7 @@ import time
 import cPickle as pickle
 import commands
 import pyfits
+import os
 
 def read_params(the_file, not_a_list = []):
     f = open(the_file)
@@ -91,6 +92,7 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb):
 def select_nights_and_files(settings):
     if settings["bad_list_file"] != None:
         print "Reading bad_list_file"
+        assert os.path.isfile(settings["bad_list_file"]), settings["bad_list_file"] + " doesn't exist!"
         bad_fits_files = readcol(settings["bad_list_file"], 'a')[0]
         print "bad_fits_files ", bad_fits_files
     else:
