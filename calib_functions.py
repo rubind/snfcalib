@@ -284,8 +284,9 @@ def read_data():
     stan_data["obs_gray_errs"] = []
     weights = []
 
+    obs_count = 0
     for blue_file, red_file, standard_name in zip(aux_info["blue_files"], aux_info["red_files"], aux_info["obs_standard_names"]):
-        print "Reading ", blue_file, red_file
+        print "Reading ", obs_count, blue_file, red_file
         #snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb)
         flux, weight = read_snf_fits(the_file2 = red_file, the_file4 = blue_file, SNIFS_in_counts = settings["SNIFS_in_counts"], nlamb = stan_data["n_lamb"])
 
@@ -293,7 +294,7 @@ def read_data():
         weights.append(weight/(1. + weight*(flux*settings["uncertainty_floor"])**2.)
                                    )
         stan_data["obs_gray_errs"].append(0.02 + 0.01*(standard_name[:2] == "HR") + 0.01*(standard_name[:2] == "HD"))
-
+        obs_count += 1
 
 
     # Set settings

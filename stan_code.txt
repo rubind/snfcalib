@@ -67,7 +67,9 @@ model {
         obs_fluxes[i] ~ normal(implied_grays[i] * the_model[i]
 		      , obs_errs[i]);
 
-        print (implied_grays[i]);
+        if (abs(log(implied_grays[i])) > 1) {
+            print (implied_grays[i], i);
+        }
     }
 
 
