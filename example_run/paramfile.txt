@@ -1,0 +1,19 @@
+input_files			stdExtractedNoPriorsLSQ/13/*/*fits			
+bad_list_file			None
+use_only_these_stars		None
+blue_name			17_B.fits
+red_name			17_R.fits
+
+
+# Counts or counts/sec
+SNIFS_in_counts			1
+
+fund_standard_list		BD+174708 GD71 G191B2B GD153 Feige110
+fund_standard_suffix		_stisnic_004_air.ascii
+
+start_from_samples		None
+
+# floor in magnitudes
+uncertainty_floor		0.
+# uncertainty on fundamental stars in magnitudes
+uncertainty_on_fundamental   	0.01
