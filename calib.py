@@ -17,8 +17,22 @@ def initfn():
         calibs = []
         for i in range(len(stan_data["obs_fluxes"])):
             calibs.append(stan_data["obs_fluxes"][i]/aux_info["initial_standards"][aux_info["obs_standard_names"][i]])
-            pylab.plot(calibs[-1])
-        pylab.show()
+
+            try:
+                pylab.plot(calibs[-1])
+            except:
+                print "Couldn't plot!"
+                
+            if median(calibs[-1]) < 0.3:
+                print "Weird calib ", i
+
+        try:
+            pylab.yscale('log')
+            pylab.savefig("init_calibs.pdf")
+            pylab.close()
+        except:
+            print "Couldn't save figure!"
+            pylab.close()
             
         calibs = array(calibs)
         print calibs.shape
