@@ -17,3 +17,6 @@ start_from_samples		None
 uncertainty_floor		0.
 # uncertainty on fundamental stars in magnitudes
 uncertainty_on_fundamental   	0.01
+
+run_mcmc			0
+robust_gray			0

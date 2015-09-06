@@ -35,51 +35,57 @@ parameters {
     real < lower = 0, upper = 1.5> est_ray;
 
     vector <lower = -10, upper = 1000000> [n_lamb] est_standards [n_standard];
-    vector <lower = -10, upper = 2> [n_lamb] est_calibs [n_night];
 
     real <lower=1, upper = 10> est_nu;
-    real est_grays [n_obs];
+    real <lower = -10, upper = 10> est_grays [n_obs];
 }
 
-model {
-   vector [n_lamb] the_model[n_obs];
-   vector <lower = 0, upper = 10000> [n_obs] implied_grays;
+transformed parameters {
+    vector [n_lamb] the_model[n_obs];
+    matrix [n_night, n_lamb] est_calibs;
 
-   for (i in 1:n_obs) {
-       the_model[i] <- est_standards[obs_standards[i] + 1] .* exp(-0.4*log(10.)*(
-		       est_calibs[obs_nights[i] + 1] +
-		       //est_grays[i] + 
-		       h2o_template * pow(obs_airmasses[i], 0.6) * est_h2o[obs_nights[i] + 1] +
-		       o2_template * pow(obs_airmasses[i], 0.6) * est_o2[obs_nights[i] + 1] + 
-		       o3_template * obs_airmasses[i] * est_o3[obs_nights[i] + 1] + 
-		       rayleigh_template * obs_airmasses[i] * est_ray + 
-		       est_tau4000[obs_nights[i] + 1]* obs_airmasses[i] *exp(est_p[obs_nights[i] + 1]*log(lambs/4000.))
-		       // Strange parameterization is for vectorization
-		       ));
-    }
+    matrix [n_night, n_lamb] tmp1;
+    matrix [n_night, n_lamb] tmp2;
 
-    
-
-
-    for (i in 1:n_obs) {
-        implied_grays[i] <- dot_product(the_model[i] ./ obs_errs[i], obs_fluxes[i] ./ obs_errs[i])/dot_product(the_model[i] ./ obs_errs[i], the_model[i] ./ obs_errs[i]);
-
-        obs_fluxes[i] ~ normal(implied_grays[i] * the_model[i]
-		      , obs_errs[i]);
-
-        if (abs(log(implied_grays[i])) > 1) {
-            print ("large gray ", implied_grays[i], " ind ", i);
+    for (i in 1:n_night) {
+        for (j in 1:n_lamb) {
+            tmp1[i,j] <- 0;
+            tmp2[i,j] <- 0;
         }
     }
 
+    for (i in 1:n_obs) {
+        the_model[i] <- est_standards[obs_standards[i] + 1] .* exp(-0.4*log(10.)*(
+ 		        est_grays[i] + 
+		        h2o_template * pow(obs_airmasses[i], 0.6) * est_h2o[obs_nights[i] + 1] +
+		        o2_template * pow(obs_airmasses[i], 0.6) * est_o2[obs_nights[i] + 1] + 
+		        o3_template * obs_airmasses[i] * est_o3[obs_nights[i] + 1] + 
+		        rayleigh_template * obs_airmasses[i] * est_ray +
+		        est_tau4000[obs_nights[i] + 1]* obs_airmasses[i] *exp(est_p[obs_nights[i] + 1]*log(lambs/4000.))
+		        //Strange parameterization is for vectorization
+		        ));
+
+        tmp1[obs_nights[i] + 1] <- tmp1[obs_nights[i] + 1] + (obs_fluxes[i] ./ obs_errs[i] .* the_model[i] ./ obs_errs[i])';
+        tmp2[obs_nights[i] + 1] <- tmp2[obs_nights[i] + 1] + (the_model[i] ./ obs_errs[i] .* the_model[i] ./ obs_errs[i])';
+    }
+
+    est_calibs <- tmp1 ./ tmp2;
+
+}
+
+model {
+    for (i in 1:n_obs) {
+        obs_fluxes[i] ~ normal(est_calibs[obs_nights[i] + 1]' .* the_model[i]
+		      , obs_errs[i]);
+    }
 
     if (robust_gray == 1) {
         for (i in 1:n_obs) {
-           0 ~ student_t(est_nu, -1.25*log10(implied_grays[i]^2), obs_gray_errs[i]);
+           0 ~ student_t(est_nu, est_grays[i], obs_gray_errs[i]);
 	}
     } else {
         for (i in 1:n_obs) {
-           0 ~ normal(-1.25*log10(implied_grays[i]^2), obs_gray_errs[i]); //We square this to ensure that it's positive
+           0 ~ normal(est_grays[i], obs_gray_errs[i]); 
         }
     }
 
@@ -88,5 +94,4 @@ model {
         est_standards[fund_stand_inds[i] + 1] ~ normal(obs_fundstandard[i], obs_fundstandard[i]*0.01);
     }
 
-    est_grays ~ normal(0, 1);
 }

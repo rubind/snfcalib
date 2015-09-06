@@ -3,7 +3,7 @@
 
 from numpy import *
 import pystan
-import pylab
+import matplotlib.pyplot as plt
 import time
 import calib_functions
 from os import getcwd
@@ -19,7 +19,7 @@ def initfn():
             calibs.append(stan_data["obs_fluxes"][i]/aux_info["initial_standards"][aux_info["obs_standard_names"][i]])
 
             try:
-                pylab.plot(calibs[-1])
+                plt.plot(calibs[-1])
             except:
                 print "Couldn't plot!"
                 
@@ -27,12 +27,12 @@ def initfn():
                 print "Weird calib ", i
 
         try:
-            pylab.yscale('log')
-            pylab.savefig("init_calibs.pdf")
-            pylab.close()
+            plt.yscale('log')
+            plt.savefig("init_calibs.pdf")
+            plt.close()
         except:
             print "Couldn't save figure!"
-            pylab.close()
+            plt.close()
             
         calibs = array(calibs)
         print calibs.shape
@@ -52,7 +52,7 @@ def initfn():
             "est_ray":  1.,
             
             "est_standards": array([aux_info["initial_standards"][the_stand] for the_stand in aux_info["standard_names"]]),
-            "est_calibs": array([-2.5*log10(median_calib) for i in range(stan_data["n_night"])]),
+            #"est_calibs": array([-2.5*log10(median_calib) for i in range(stan_data["n_night"])]),
             "est_nu": random.random() + 2.
         }
         
@@ -94,7 +94,6 @@ def initfn():
             "est_p": zeros(settings["n_night"], dtype=float64),
             
             "est_standards": zeros([len(settings["standard_names"]), settings["n_lamb"]], dtype=float64),
-            "est_calibs": zeros([settings["n_night"], settings["n_lamb"]], dtype=float64),
             "est_nu": random.random() + 2.
         }
 
@@ -127,3 +126,4 @@ else:
                        sample_file = getcwd() + "/calib_samples.dat",
                        init = initfn, verbose = True, iter = 50000, algorithm = "LBFGS")
 
+    pickle.dump(fit, open("fit_output.pickle", 'wb'))
