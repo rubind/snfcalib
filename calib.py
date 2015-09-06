@@ -123,7 +123,7 @@ else:
     m = pystan.StanModel(file="../stan_code.txt")
     
     fit = m.optimizing(data=stan_data,
-                       sample_file = getcwd() + "/calib_samples.dat",
+                       #sample_file = getcwd() + "/calib_samples.dat",
                        init = initfn, verbose = True, iter = 50000, algorithm = "LBFGS")
 
     pickle.dump(fit, open("fit_output.pickle", 'wb'))
