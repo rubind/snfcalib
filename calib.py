@@ -14,20 +14,16 @@ def initfn():
     if the_file == None:
 
         print "Estimating calibration..."
+        
+        J = stan_data["calib_coeff_matrix"]
+        JtJinv = linalg.inv(dot(transpose(J), J))
+
         calibs = []
-        for i in range(len(stan_data["obs_fluxes"])):
-            calibs.append(stan_data["obs_fluxes"][i]/aux_info["initial_standards"][aux_info["obs_standard_names"][i]])
-
-            try:
-                plt.plot(calibs[-1])
-            except:
-                print "Couldn't plot!"
-                
-            if median(calibs[-1]) < 0.3:
-                print "Weird calib ", i
-
+        for i in range(len(stan_data["obs_fluxes"])):            
+            yvect = stan_data["obs_fluxes"][i]/aux_info["initial_standards"][aux_info["obs_standard_names"][i]]
+            calibs.append(dot(JtJinv, dot(transpose(J), yvect)))
+            plt.plot(calibs[-1])
         try:
-            plt.yscale('log')
             plt.savefig("init_calibs.pdf")
             plt.close()
         except:
@@ -36,7 +32,8 @@ def initfn():
             
         calibs = array(calibs)
         print calibs.shape
-        
+        calibs[where(isnan(calibs) + isinf(calibs))] = 0.
+
         median_calib = median(calibs, axis = 0)
         print median_calib.shape
 
@@ -50,9 +47,10 @@ def initfn():
             "est_tau4000": ones(stan_data["n_night"]*1.)*0.1,
             "est_p": ones(stan_data["n_night"]*1.)*-1.,
             "est_ray":  1.,
+            "sec_order_frac": zeros(stan_data["n_lamb_second"]),
             
             "est_standards": array([aux_info["initial_standards"][the_stand] for the_stand in aux_info["standard_names"]]),
-            #"est_calibs": array([-2.5*log10(median_calib) for i in range(stan_data["n_night"])]),
+            "est_calibs": array([median_calib for i in range(stan_data["n_night"])]),
             "est_nu": random.random() + 2.
         }
         
