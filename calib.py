@@ -44,10 +44,10 @@ def initfn():
             "est_h2o": ones(stan_data["n_night"]*1.)*0.6,
             "est_o2": ones(stan_data["n_night"]*1.)*0.6,
             "est_o3": ones(stan_data["n_night"]*1.),
-            "est_tau4000": ones(stan_data["n_night"]*1.)*0.1,
+            "est_tau4000": ones(stan_data["n_night"]*1.)*0.1 + random.random(size = stan_data["n_night"])*0.01,
             "est_p": ones(stan_data["n_night"]*1.)*-1.,
             "est_ray":  1.,
-            "sec_order_frac": zeros(stan_data["n_lamb_second"]),
+            "sec_order_frac": random.normal(size = stan_data["n_lamb_second"])*0.01,
             
             "est_standards": array([aux_info["initial_standards"][the_stand] for the_stand in aux_info["standard_names"]]),
             "est_calibs": array([median_calib for i in range(stan_data["n_night"])]),

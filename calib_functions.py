@@ -99,25 +99,35 @@ def select_nights_and_files(settings):
         bad_fits_files = []
     
     # Inputs
-    possible_files = glob.glob(settings["input_files"])
-    print "Read ", len(possible_files)
-    possible_files = array([item for item in possible_files if (bad_fits_files.count(item.split("/")[-1]) == 0)])
-    print "Excluding bad ", len(possible_files)
+    possible_inputs = {}
 
-    possible_nights = array([item.split("/")[-1].replace("spec_P", "")[:6] for item in possible_files])
+    possible_inputs["files"] = glob.glob(settings["input_files"])
+    print "Read ", len(possible_inputs["files"])
+    possible_inputs["files"] = array([item for item in possible_inputs["files"] if (bad_fits_files.count(item.split("/")[-1]) == 0)])
+    print "Excluding bad ", len(possible_inputs["files"])
+
+    possible_inputs["nights"] = array([item.split("/")[-1].replace("spec_P", "")[:6] for item in possible_inputs["files"]])
     
         
     print "Reading targets from fits files..."
-    possible_targets = []
-    possible_airmasses = []
+    possible_inputs["targets"] = []
+    possible_inputs["airmasses"] = []
+    possible_inputs["altitudes"] = []
+    possible_inputs["azimuths"] = []
+    possible_inputs["airmasses"] = []
+    possible_inputs["JDs"] = []
 
     red_lambs = None
     blue_lambs = None
 
-    for possible_file in possible_files:
+    for possible_file in possible_inputs["files"]:
         f = pyfits.open(possible_file)
-        possible_targets.append(f[0].header["OBJECT"])
-        possible_airmasses.append(f[0].header["AIRMASS"])
+        possible_inputs["targets"].append(f[0].header["OBJECT"])
+        possible_inputs["airmasses"].append(f[0].header["AIRMASS"])
+        possible_inputs["altitudes"].append(f[0].header["ALTITUDE"])
+        possible_inputs["azimuths"].append(f[0].header["AZIMUTH"])
+        possible_inputs["JDs"].append(f[0].header["JD"])
+
         crval = f[0].header["CRVAL1"]
         cdelt = f[0].header["CDELT1"]
         lambs = crval + cdelt*arange(float(len(f[0].data)))
@@ -132,8 +142,8 @@ def select_nights_and_files(settings):
         print ".",
     print
 
-    possible_targets = array(possible_targets)
-    possible_airmasses = array(possible_airmasses)
+    for key in possible_inputs:
+        possible_inputs[key] = array(possible_inputs[key])
 
     print "Selecting stars..."
 
@@ -141,49 +151,62 @@ def select_nights_and_files(settings):
     if settings["use_only_these_stars"] != [None]:
         print "Selecting..."
         inds = where(
-            [settings["use_only_these_stars"].count(item) > 0 for item in possible_targets])
-        possible_files = possible_files[inds]
-        possible_nights = possible_nights[inds]
-        possible_targets = possible_targets[inds]
-        possible_airmasses = possible_airmasses[inds]
+            [settings["use_only_these_stars"].count(item) > 0 for item in possible_inputs["targets"]])
+
+        for key in possible_inputs:
+            possible_inputs[key] = array(possible_inputs[key][inds])
+
+    if settings["exclude_these_stars"] != [None]:
+        print "Selecting..."
+        inds = where(
+            [settings["exclude_these_stars"].count(item) == 0 for item in possible_inputs["targets"]])
+
+        for key in possible_inputs:
+            possible_inputs[key] = array(possible_inputs[key][inds])
 
     print "Sorting..."
     
-    inds = argsort(possible_nights)
+    inds = argsort(possible_inputs["nights"])
 
     print "Argsorted"
-    possible_nights = possible_nights[inds]
-    possible_files = possible_files[inds]
-    possible_targets = possible_targets[inds]
-    possible_airmasses = possible_airmasses[inds]
+    for key in possible_inputs:
+        possible_inputs[key] = array(possible_inputs[key][inds])
 
-    blue_channels = array([item.count(settings["blue_name"]) for item in possible_files])
-    red_channels = array([item.count(settings["red_name"]) for item in possible_files])
+    blue_channels = array([item.count(settings["blue_name"]) for item in possible_inputs["files"]])
+    red_channels = array([item.count(settings["red_name"]) for item in possible_inputs["files"]])
     if not all(blue_channels + red_channels == 1):
         print "Weird file(s) found!"
-        print possible_files[where(blue_channels + red_channels != 1)]
+        print possible_inputs["files"][where(blue_channels + red_channels != 1)]
         raise NameError("Quitting now!")
     
 
     # Outputs
-    aux_info = {"night_names": [], "red_files": [], "blue_files": [], "obs_standard_names": [], "blue_lambs": blue_lambs, "red_lambs": red_lambs}
+    aux_info = {"night_names": [], "red_files": [], "blue_files": [], "obs_standard_names": [],
+                "altitudes": [], "azimuths": [], "JDs": [],
+                "blue_lambs": blue_lambs, "red_lambs": red_lambs}
     stan_data = {"obs_nights": [], "obs_airmasses": [], "n_night": 0}
     
 
-    for night in sort(list(set(list(possible_nights)))):        
-        inds = where(possible_nights == night)
+    for night in sort(list(set(list(possible_inputs["nights"])))):        
+        inds = where(possible_inputs["nights"] == night)
 
         if sum(blue_channels[inds]) > 1 and sum(red_channels[inds]) > 1:
             print "Found useful night ", night
             aux_info["night_names"].append(night)
 
-            selected_files = list(possible_files[inds])
+            selected_files = list(possible_inputs["files"][inds])
             selected_blues = list(blue_channels[inds])
-            selected_standards = list(possible_targets[inds])
-            selected_airmasses = list(possible_airmasses[inds])
+            selected_standards = list(possible_inputs["targets"][inds])
+            selected_airmasses = list(possible_inputs["airmasses"][inds])
+            selected_altitudes = list(possible_inputs["altitudes"][inds])
+            selected_azimuths = list(possible_inputs["azimuths"][inds])
+            selected_JDs = list(possible_inputs["JDs"][inds])
 
             while selected_files != []:
                 aux_info["obs_standard_names"].append(selected_standards[0])
+                aux_info["altitudes"].append(selected_altitudes[0])
+                aux_info["azimuths"].append(selected_azimuths[0])
+                aux_info["JDs"].append(selected_JDs[0])
                 stan_data["obs_airmasses"].append(selected_airmasses[0])
                 stan_data["obs_nights"].append(stan_data["n_night"])
 
@@ -203,6 +226,9 @@ def select_nights_and_files(settings):
                     del selected_blues[selected_files.index(other_file_name)]
                     del selected_standards[selected_files.index(other_file_name)]
                     del selected_airmasses[selected_files.index(other_file_name)]
+                    del selected_altitudes[selected_files.index(other_file_name)]
+                    del selected_azimuths[selected_files.index(other_file_name)]
+                    del selected_JDs[selected_files.index(other_file_name)]
                     del selected_files[selected_files.index(other_file_name)]
                 else:
                     if selected_blues[0]:
@@ -216,6 +242,9 @@ def select_nights_and_files(settings):
                 del selected_files[0]
                 del selected_standards[0]
                 del selected_airmasses[0]
+                del selected_altitudes[0]
+                del selected_azimuths[0]
+                del selected_JDs[0]
 
 
 
@@ -274,9 +303,11 @@ def read_data():
 
     stan_data["rayleigh_template"] = read_file("../atmosphere/atmosphericExtinction.txt", [0, 3], wavelengths = stan_data["lambs"])
     stan_data["o3_template"] = read_file("../atmosphere/atmosphericExtinction.txt", [0, 4], wavelengths = stan_data["lambs"])
-    stan_data["o2_template"] = read_file("../atmosphere/tellurics.txt", [0, 2], wavelengths = stan_data["lambs"])
-    stan_data["h2o_template"] = read_file("../atmosphere/tellurics.txt", [0, 1], wavelengths = stan_data["lambs"])
-
+    stan_data["h2o_template"] = read_file("../atmosphere/h2os.txt", [0, 1], wavelengths = stan_data["lambs"])
+    stan_data["h2o_power"] = read_file("../atmosphere/h2os.txt", [0, 2], wavelengths = stan_data["lambs"])
+    stan_data["o2_template"] = read_file("../atmosphere/nonh2o.txt", [0, 1], wavelengths = stan_data["lambs"])
+    stan_data["o2_power"] = read_file("../atmosphere/nonh2o.txt", [0, 2], wavelengths = stan_data["lambs"])
+    
 
     print "Reading in spectra..."
 
@@ -307,9 +338,14 @@ def read_data():
     stan_data["obs_errs"][bad_inds] = max_flux*100.
 
     stan_data["n_obs"] = len(stan_data["obs_fluxes"])
+    stan_data["n_lamb_second"] = 100
+    print "HACK!!!!"*100
+
 
     print "Reading initial standards..."
     aux_info["initial_standards"] = {}
+    stan_data["mean_first_order"] = []
+
     for standard in aux_info["standard_names"]:
         try:
             print "Reading initial standard ", standard
@@ -318,7 +354,14 @@ def read_data():
             print "Something went wrong! Trying ascii file! ", standard
             std_flux = read_file("../standards/" + standard + ".ascii", [0,1], stan_data["lambs"], norm =1.e15)
         aux_info["initial_standards"][standard] = std_flux        
+        inds = where((stan_data["lambs"] > 5000)*(stan_data["lambs"] < 5100))
+        stan_data["mean_first_order"].append(mean(std_flux[inds]))
 
+    f = pyfits.open("../atmosphere/calibration_basis.fits")
+    stan_data["calib_coeff_matrix"] = transpose(f[0].data)
+    f.close()
+    stan_data["n_calibcoeff"] = len(stan_data["calib_coeff_matrix"][0])
+    
     return stan_data, settings, aux_info
 
 

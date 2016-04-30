@@ -128,13 +128,13 @@ def hist_gray(parsed, headings):
     pylab.figure(figsize = (6, 8))
     pylab.hist(est_grays, bins = arange(-100., 100., 0.02))
     pylab.title("nu %.3f " % est_nu)
-    pylab.savefig("grays.pdf")
+    pylab.savefig("grays.pdf", bbox_inches = 'tight')
     pylab.close()
 
     pylab.figure(figsize = (6, 8))
     pylab.hist(est_grays, bins = arange(-1., 1., 0.02))
     pylab.title("nu %.3f " % est_nu)
-    pylab.savefig("grays_zoom.pdf")
+    pylab.savefig("grays_zoom.pdf", bbox_inches = 'tight')
     pylab.close()
 
 
@@ -172,18 +172,10 @@ standards_0 = plot_iteration(lines[i].split(","), headings, color = 'r')
 plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'orange')
 plot_iteration(lines[-2].split(","), headings, color = 'b')
 
-pylab.savefig("standards.pdf")
+pylab.savefig("standards.pdf", bbox_inches = 'tight')
 pylab.close()
 
 
-pylab.figure(figsize = (20, len_i*4))
-
-plot_iteration(lines[i].split(","), headings, color = 'r', substandard = standards_0)
-plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'orange', substandard = standards_0)
-plot_iteration(lines[-2].split(","), headings, color = 'b', substandard = standards_0)
-
-pylab.savefig("standards_sub0.pdf")
-pylab.close()
 
 
 pylab.figure(figsize = (20, len_i*4))
@@ -192,11 +184,10 @@ plot_iteration(lines[i].split(","), headings, color = 'r', substandard = standar
 plot_iteration(lines[int(len(lines)/2)].split(","), headings, color = 'orange', substandard = standards_0, mag = True)
 plot_iteration(lines[-2].split(","), headings, color = 'b', substandard = standards_0, mag = True)
 
-pylab.savefig("standards_mag0.pdf")
+pylab.savefig("standards_sub0.pdf", bbox_inches = 'tight')
 pylab.close()
 
 
 hist_atm(lines[-2].split(","), headings)
 hist_gray(lines[-2].split(","), headings)
-
 plot_calib(lines[-2].split(","), headings)

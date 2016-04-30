@@ -44,6 +44,23 @@ def jacobian_to_nodes(jacobian, waves):
     return node_waves_blue, node_waves_red
 
 
+def plot_resid_by_quantity(resid):
+    node_waves_blue, node_waves_red = jacobian_to_nodes(stan_data["calib_coeff_matrix"], stan_data["lambs"])
+    print "node_waves ", node_waves_blue, node_waves_red
+    
+    
+    fig = plt.figure(figsize = (8, stan_data["n_night"]))
+    ax = fig.add_subplot(111)
+    
+    for k in range(stan_data["n_night"]):
+        inds = where(array(stan_data["obs_nights"]) == k)
+        
+        for ind in inds[0]:
+            plt.plot(stan_data["lambs"], mag_resid[ind] + 0.2*k)
+            plt.plot(node_waves_blue, [0.2*k - 0.01]*len(node_waves_blue), '.', color = 'k', markersize = 1)
+            plt.plot(node_waves_red, [0.2*k + 0.01]*len(node_waves_red), '.', color = 'k', markersize = 1)
+            plt.plot(stan_data["lambs"], (stan_data["h2o_template"] + stan_data["o2_template"])*0.1 + 0.2*k + 0.1, color = 'gray')
+
 
 (stan_data, settings, aux_info) = pickle.load(open( "save.pickle", "rb" ) )
 fit_params = pickle.load(open("fit_output.pickle", "rb"))
@@ -70,10 +87,6 @@ for key in aux_info:
         print
 
 
-plt.plot(stan_data["h2o_template"])
-plt.plot(stan_data["h2o_power"])
-plt.show()
-ff
 
 mag_resid = -2.5*log10(stan_data["obs_fluxes"]/fit_params["the_model"])
 save_img(mag_resid, "resid.fits")
@@ -81,21 +94,6 @@ pulls = (stan_data["obs_fluxes"] - fit_params["the_model"])/stan_data["obs_errs"
 save_img(pulls, "pulls.fits")
 
 
-node_waves_blue, node_waves_red = jacobian_to_nodes(stan_data["calib_coeff_matrix"], stan_data["lambs"])
-print "node_waves ", node_waves_blue, node_waves_red
-
-
-fig = plt.figure(figsize = (8, stan_data["n_night"]))
-ax = fig.add_subplot(111)
-
-for k in range(stan_data["n_night"]):
-    inds = where(array(stan_data["obs_nights"]) == k)
-
-    for ind in inds[0]:
-        plt.plot(stan_data["lambs"], mag_resid[ind] + 0.2*k)
-        plt.plot(node_waves_blue, [0.2*k - 0.01]*len(node_waves_blue), '.', color = 'k', markersize = 1)
-        plt.plot(node_waves_red, [0.2*k + 0.01]*len(node_waves_red), '.', color = 'k', markersize = 1)
-        plt.plot(stan_data["lambs"], (stan_data["h2o_template"] + stan_data["o2_template"])*0.1 + 0.2*k + 0.1, color = 'gray')
 
 """
 tell_region = array(stan_data["h2o_template"] + stan_data["o2_template"] > 0.05, dtype=int16)
