@@ -112,10 +112,10 @@ def select_nights_and_files(settings):
     print "Reading targets from fits files..."
     possible_inputs["targets"] = []
     possible_inputs["airmasses"] = []
-    possible_inputs["altitudes"] = []
-    possible_inputs["azimuths"] = []
-    possible_inputs["airmasses"] = []
-    possible_inputs["JDs"] = []
+    header_keys = ["ALTITUDE", "AZIMUTH", "JD", "ES_CHI2", "ES_PARAN", "ES_XC", "ES_YC",
+                   "ES_XY", "ES_E0", "ES_A0", "ES_A1", "ES_A2", "SEEING", "ES_SFLUX", "ES_TFLUX"]
+    for key in header_keys:
+        possible_inputs[key] = []
 
     red_lambs = None
     blue_lambs = None
@@ -124,9 +124,8 @@ def select_nights_and_files(settings):
         f = pyfits.open(possible_file)
         possible_inputs["targets"].append(f[0].header["OBJECT"])
         possible_inputs["airmasses"].append(f[0].header["AIRMASS"])
-        possible_inputs["altitudes"].append(f[0].header["ALTITUDE"])
-        possible_inputs["azimuths"].append(f[0].header["AZIMUTH"])
-        possible_inputs["JDs"].append(f[0].header["JD"])
+        for key in header_keys:
+            possible_inputs[key].append(f[0].header[key])
 
         crval = f[0].header["CRVAL1"]
         cdelt = f[0].header["CDELT1"]
@@ -172,79 +171,81 @@ def select_nights_and_files(settings):
     for key in possible_inputs:
         possible_inputs[key] = array(possible_inputs[key][inds])
 
-    blue_channels = array([item.count(settings["blue_name"]) for item in possible_inputs["files"]])
-    red_channels = array([item.count(settings["red_name"]) for item in possible_inputs["files"]])
-    if not all(blue_channels + red_channels == 1):
+    is_blue_channels = array([item.count(settings["blue_name"]) for item in possible_inputs["files"]])
+    is_red_channels = array([item.count(settings["red_name"]) for item in possible_inputs["files"]])
+    if not all(is_blue_channels + is_red_channels == 1):
         print "Weird file(s) found!"
-        print possible_inputs["files"][where(blue_channels + red_channels != 1)]
+        print possible_inputs["files"][where(is_blue_channels + is_red_channels != 1)]
         raise NameError("Quitting now!")
     
 
     # Outputs
     aux_info = {"night_names": [], "red_files": [], "blue_files": [], "obs_standard_names": [],
-                "altitudes": [], "azimuths": [], "JDs": [],
                 "blue_lambs": blue_lambs, "red_lambs": red_lambs}
+    for key in header_keys:
+        aux_info[key] = []
     stan_data = {"obs_nights": [], "obs_airmasses": [], "n_night": 0}
     
 
     for night in sort(list(set(list(possible_inputs["nights"])))):        
         inds = where(possible_inputs["nights"] == night)
 
-        if sum(blue_channels[inds]) > 1 and sum(red_channels[inds]) > 1:
+        if sum(is_blue_channels[inds]) > 1 and sum(is_red_channels[inds]) > 1:
             print "Found useful night ", night
             aux_info["night_names"].append(night)
 
+            selected_header_keys = {}
+            for key in header_keys:
+                selected_header_keys[key] = list(possible_inputs[key][inds])
             selected_files = list(possible_inputs["files"][inds])
-            selected_blues = list(blue_channels[inds])
+            selected_is_blues = list(is_blue_channels[inds])
             selected_standards = list(possible_inputs["targets"][inds])
             selected_airmasses = list(possible_inputs["airmasses"][inds])
-            selected_altitudes = list(possible_inputs["altitudes"][inds])
-            selected_azimuths = list(possible_inputs["azimuths"][inds])
-            selected_JDs = list(possible_inputs["JDs"][inds])
 
             while selected_files != []:
                 aux_info["obs_standard_names"].append(selected_standards[0])
-                aux_info["altitudes"].append(selected_altitudes[0])
-                aux_info["azimuths"].append(selected_azimuths[0])
-                aux_info["JDs"].append(selected_JDs[0])
                 stan_data["obs_airmasses"].append(selected_airmasses[0])
                 stan_data["obs_nights"].append(stan_data["n_night"])
+                for key in header_keys:
+                    aux_info[key].append(selected_header_keys[key][0])
 
-                if selected_blues[0]:
+
+                if selected_is_blues[0]:
                     other_file_name = selected_files[0].replace(settings["blue_name"], settings["red_name"])
                 else:
                     other_file_name = selected_files[0].replace(settings["red_name"], settings["blue_name"])
 
                 if selected_files.count(other_file_name):
-                    if selected_blues[0]:
+                    if selected_is_blues[0]:
                         aux_info["blue_files"].append(selected_files[0])
                         aux_info["red_files"].append(other_file_name)
                     else:
                         aux_info["red_files"].append(selected_files[0])
                         aux_info["blue_files"].append(other_file_name)
 
-                    del selected_blues[selected_files.index(other_file_name)]
+                    del selected_is_blues[selected_files.index(other_file_name)]
                     del selected_standards[selected_files.index(other_file_name)]
                     del selected_airmasses[selected_files.index(other_file_name)]
-                    del selected_altitudes[selected_files.index(other_file_name)]
-                    del selected_azimuths[selected_files.index(other_file_name)]
-                    del selected_JDs[selected_files.index(other_file_name)]
-                    del selected_files[selected_files.index(other_file_name)]
+
+                    for key in header_keys:
+                        del selected_header_keys[key][selected_files.index(other_file_name)]
+
+                    del selected_files[selected_files.index(other_file_name)] # Must be last!
+   
                 else:
-                    if selected_blues[0]:
+                    if selected_is_blues[0]:
                         aux_info["blue_files"].append(selected_files[0])
                         aux_info["red_files"].append(None)
                     else:
                         aux_info["blue_files"].append(None)
                         aux_info["red_files"].append(selected_files[0])
                     
-                del selected_blues[0]
+                del selected_is_blues[0]
                 del selected_files[0]
                 del selected_standards[0]
                 del selected_airmasses[0]
-                del selected_altitudes[0]
-                del selected_azimuths[0]
-                del selected_JDs[0]
+                for key in header_keys:
+                    del selected_header_keys[key][0]
 
 
 
