@@ -113,7 +113,7 @@ def select_nights_and_files(settings):
     possible_inputs["targets"] = []
     possible_inputs["airmasses"] = []
     header_keys = ["ALTITUDE", "AZIMUTH", "JD", "ES_CHI2", "ES_PARAN", "ES_XC", "ES_YC",
-                   "ES_XY", "ES_E0", "ES_A0", "ES_A1", "ES_A2", "SEEING", "ES_SFLUX", "ES_TFLUX"]
+                   "ES_XY", "ES_E0", "ES_A0", "ES_A1", "ES_A2", "SEEING", "ES_SFLUX", "ES_TFLUX", "HA"]
     for key in header_keys:
         possible_inputs[key] = []
 
