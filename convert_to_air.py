@@ -1,5 +1,5 @@
 from scipy.interpolate import interp1d
-import matplotlib,pyplot as plt
+import matplotlib.pyplot as plt
 from numpy import *
 import pyfits
 from FileRead import readcol, writecol
@@ -28,7 +28,8 @@ rindex = vacuum_to_air[:,0]/vacuum_to_air[:,1]
 
 plt.plot(vacuum_to_air[:,0], rindex - 1)
 plt.plot(5000, 0)
-plt.show()
+plt.savefig("index.pdf")
+plt.close()
 
 ifn = interp1d(x = vacuum_to_air[:,0], y = vacuum_to_air[:,1], kind = 'linear')
 ifnr = interp1d(x = vacuum_to_air[:,0], y = rindex, kind = 'linear')
