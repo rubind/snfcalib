@@ -7,6 +7,7 @@ from scipy.stats import gaussian_kde
 from FileRead import writecol
 from DavidsNM import save_img
 import matplotlib.patches as patches
+from matplotlib.backends.backend_pdf import PdfPages
 
 def kde_plot(vals, pltname, pad):
     for i in range(len(vals)):
@@ -44,22 +45,38 @@ def jacobian_to_nodes(jacobian, waves):
     return node_waves_blue, node_waves_red
 
 
-def plot_resid_by_quantity(resid):
-    node_waves_blue, node_waves_red = jacobian_to_nodes(stan_data["calib_coeff_matrix"], stan_data["lambs"])
-    print "node_waves ", node_waves_blue, node_waves_red
-    
-    
-    fig = plt.figure(figsize = (8, stan_data["n_night"]))
-    ax = fig.add_subplot(111)
-    
-    for k in range(stan_data["n_night"]):
-        inds = where(array(stan_data["obs_nights"]) == k)
-        
-        for ind in inds[0]:
-            plt.plot(stan_data["lambs"], mag_resid[ind] + 0.2*k)
-            plt.plot(node_waves_blue, [0.2*k - 0.01]*len(node_waves_blue), '.', color = 'k', markersize = 1)
-            plt.plot(node_waves_red, [0.2*k + 0.01]*len(node_waves_red), '.', color = 'k', markersize = 1)
-            plt.plot(stan_data["lambs"], (stan_data["h2o_template"] + stan_data["o2_template"])*0.1 + 0.2*k + 0.1, color = 'gray')
+def plot_vs(x, y, pltname, xlabel = "", ylabel = "", hline = None, ylim = None, coloring = None):
+    plt.figure()
+
+    if coloring == None:
+        plt.plot(x, y, '.', color = 'b')
+    else:
+        coloringarray = array(coloring)
+        for item in unique(coloringarray):
+            inds = where(coloringarray == item)
+            plt.plot(array(x)[inds], array(y)[inds], '.', label = str(item))
+        plt.legend(loc = 'best')
+
+    plt.xlabel(xlabel)
+    plt.ylabel(ylabel)
+
+    if hline != None:
+        plt.axhline(hline, color = 'k')
+    if ylim != None:
+        plt.ylim(ylim)
+    plt.savefig(pltname)
+    plt.close()
+
+
+def str_to_HA(thestr):
+    if thestr[0] == "-":
+        thesign = -1
+        parsed = thestr[1:].split(":")
+    else:
+        thesign = 1
+        parsed = thestr.split(":")
+    return thesign*15.*(float(parsed[0]) + float(parsed[1])/60. + float(parsed[1])/3600.)
+
 
 
 (stan_data, settings, aux_info) = pickle.load(open( "save.pickle", "rb" ) )
@@ -87,6 +104,7 @@ for key in aux_info:
         print
 
 
+aux_info["HA"] = [str_to_HA(item) for item in aux_info["HA"]]
 
 mag_resid = -2.5*log10(stan_data["obs_fluxes"]/fit_params["the_model"])
 save_img(mag_resid, "resid.fits")
@@ -95,33 +113,28 @@ save_img(pulls, "pulls.fits")
 
 
 
-"""
-tell_region = array(stan_data["h2o_template"] + stan_data["o2_template"] > 0.05, dtype=int16)
+pdf = PdfPages("resid_by_night.pdf")
 
-tell_starts = where(tell_region[1:] - tell_region[:-1] == 1)[0]
-tell_ends = where(tell_region[1:] - tell_region[:-1] == -1)[0]
+for i in range(stan_data["n_night"]):
+    print i
+    plt.figure(figsize=(10,4))
 
-if len(tell_ends) + 1 == len(tell_starts):
-    tell_starts = tell_starts[:-1]
+    plt.plot(stan_data["lambs"], 0.05*(stan_data["o2_template"] + stan_data["h2o_template"]), color = 'gray')
 
-print tell_starts
-print tell_ends
+    inds = where(array(stan_data["obs_nights"]) == i)
+    assert len(inds[0]) > 1, "Couldn't find " + str(i)
 
-for i in range(len(tell_starts)):
-    plt.plot([stan_data["lambs"][tell_starts[i]]]*2, [-0.2, 0.2*stan_data["n_night"] + 0.2], color = (0.9, 0.9, 0.9))
-    plt.plot([stan_data["lambs"][tell_ends[i]]]*2, [-0.2, 0.2*stan_data["n_night"] + 0.2], color = (0.9, 0.9, 0.9))
-    ax.add_patch(
-        patches.Rectangle(
-            (stan_data["lambs"][tell_starts[i]], -0.2),
-            stan_data["lambs"][tell_ends[i]] - stan_data["lambs"][tell_starts[i]],
-            0.2*stan_data["n_night"] + 0.4, facecolor = (0.9, 0.9, 0.9), zorder = 0, linewidth = 0)    )
-"""
+    for ind in inds[0]:
+        plt.plot(stan_data["lambs"], mag_resid[ind])
 
-plt.ylim(-0.2, 0.2*stan_data["n_night"] + 0.2)
-plt.savefig("resid_by_night.pdf", bbox_inches = 'tight')
+    plt.title("Night " + str(i))
+    pdf.savefig(plt.gcf())
+    
+pdf.close()
 plt.close()
 
 
+print "Making NMAD..."
 
 for i in range(len(stan_data["lambs"])):
     plt.plot(stan_data["lambs"][i], NMAD(mag_resid[:, i]), '.', color = 'k')
@@ -189,3 +202,22 @@ if fit_params.has_key("sec_order_frac"):
 kde_plot([fit_params["est_grays"]], "gray_scales.pdf", pad = [0.05])
 
 kde_plot([fit_params["est_h2o"], fit_params["est_o2"], fit_params["est_o3"], fit_params["est_tau4000"], fit_params["est_p"]], "atms.pdf", pad = [0.05]*5)
+
+plot_vs(aux_info["ES_XC"], aux_info["HA"], "xc_vs_HA.pdf", "ES_XC", "HA", 0, coloring = stan_data["obs_gray_errs"])
+
+for key in ["ALTITUDE", "AZIMUTH", "ES_CHI2", "ES_XC", "ES_YC", "ES_XY", "ES_E0", "ES_A0", "ES_A1", "ES_A2", "SEEING", "HA"]:
+    print "Plotting ", key
+
+    plot_vs(aux_info[key], fit_params["est_grays"], "gray_vs_" + key + ".pdf", key, "Gray Scale", 0, coloring = stan_data["obs_gray_errs"])
+    plot_vs(aux_info[key], fit_params["est_grays"], "gray_vs_" + key + "_clipped.pdf", key, "Gray Scale", 0, ylim = [-0.2, 0.2], coloring = stan_data["obs_gray_errs"])
+
+
+
+if fit_params.has_key("azimuth_pars"):
+    plt.figure()
+    scaled_azimuths = linspace(-1., 1., 100)
+    
+    plt.plot(scaled_azimuths, fit_params["azimuth_pars"][0]*scaled_azimuths + fit_params["azimuth_pars"][1]*scaled_azimuths**2. + fit_params["azimuth_pars"][2]*scaled_azimuths**3.)
+    plt.savefig("azimuth_pars.pdf")
+    plt.close()
+
