@@ -8,15 +8,17 @@ from FileRead import writecol
 from DavidsNM import save_img
 import matplotlib.patches as patches
 from matplotlib.backends.backend_pdf import PdfPages
+import commands
 
 def kde_plot(vals, pltname, pad):
+    plt.figure()
     for i in range(len(vals)):
         plt.subplot(len(vals), 1, i+1)
         kde = gaussian_kde(vals[i], bw_method = 0.05)
         xvals = arange(min(vals[i]) - pad[i], max(vals[i]) + pad[i], 0.001)
         plt.plot(xvals, kde(xvals))
     
-    plt.savefig(pltname)
+    plt.savefig(working_dir + pltname)
     plt.close()
 
 def NMAD(vals):
@@ -64,7 +66,7 @@ def plot_vs(x, y, pltname, xlabel = "", ylabel = "", hline = None, ylim = None, 
         plt.axhline(hline, color = 'k')
     if ylim != None:
         plt.ylim(ylim)
-    plt.savefig(pltname)
+    plt.savefig(working_dir + pltname)
     plt.close()
 
 
@@ -81,9 +83,17 @@ def str_to_HA(thestr):
 
 (stan_data, settings, aux_info) = pickle.load(open( "save.pickle", "rb" ) )
 try:
-    fit_params = pickle.load(open("fit_output.pickle", "rb"))
-except:
     fit_params = pickle.load(open(sys.argv[1], "rb"))
+    if sys.argv[1].count("/") > 0:
+        path_to = sys.argv[1][:sys.argv[1].rfind("/")] + "/"
+    else:
+        path_to = ""
+    working_dir = path_to + "output" + sys.argv[1].split("fit_output")[1].split(".pickle")[0] + "/"
+except:
+    fit_params = pickle.load(open("fit_output.pickle", "rb"))
+    working_dir = "output/"
+
+commands.getoutput("mkdir " + working_dir)
 
 for key in fit_params:
     print key,
@@ -110,13 +120,13 @@ for key in aux_info:
 aux_info["HA"] = [str_to_HA(item) for item in aux_info["HA"]]
 
 mag_resid = -2.5*log10(stan_data["obs_fluxes"]/fit_params["the_model"])
-save_img(mag_resid, "resid.fits")
+save_img(mag_resid, working_dir + "resid.fits")
 pulls = (stan_data["obs_fluxes"] - fit_params["the_model"])/stan_data["obs_errs"]
-save_img(pulls, "pulls.fits")
+save_img(pulls, working_dir + "pulls.fits")
 
 
 
-pdf = PdfPages("resid_by_night.pdf")
+pdf = PdfPages(working_dir + "resid_by_night.pdf")
 
 for i in range(stan_data["n_night"]):
     print i
@@ -139,16 +149,18 @@ plt.close()
 
 print "Making NMAD..."
 
+plt.figure()
 for i in range(len(stan_data["lambs"])):
     plt.plot(stan_data["lambs"][i], NMAD(mag_resid[:, i]), '.', color = 'k')
-plt.savefig("NMAD_by_wave.pdf")
+plt.savefig(working_dir + "NMAD_by_wave.pdf")
 plt.close()
 
 
+plt.figure()
 for i in range(stan_data["n_night"]):
     plt.plot(fit_params["est_calibs"][i])
 plt.yscale('log')
-plt.savefig("calibs.pdf")
+plt.savefig(working_dir + "calibs.pdf")
 plt.close()
 
 
@@ -160,7 +172,7 @@ for i in range(stan_data["n_standard"]):
     ylim = plt.ylim()
     plt.ylim([0, ylim[1]])
     plt.title(aux_info["standard_names"][i])
-plt.savefig("standards.pdf", bbox_inches = 'tight')
+plt.savefig(working_dir + "standards.pdf", bbox_inches = 'tight')
 plt.close()
 
 
@@ -173,21 +185,21 @@ for i in range(stan_data["n_standard"]):
     plt.plot(xlim, [0]*2)
     plt.xlim(xlim)
     plt.title(aux_info["standard_names"][i])
-plt.savefig("standards_from0.pdf", bbox_inches = 'tight')
+plt.savefig(working_dir + "standards_from0.pdf", bbox_inches = 'tight')
 plt.close()
 
 
 if fit_params.has_key("sec_order_frac"):
     plt.figure(figsize = (10, 5))
     plt.plot(stan_data["lambs"][-100:],  fit_params["sec_order_frac"])
-    writecol("second-order_to_5050A.txt", [stan_data["lambs"][-100:],  fit_params["sec_order_frac"]])
+    writecol(working_dir + "second-order_to_5050A.txt", [stan_data["lambs"][-100:],  fit_params["sec_order_frac"]])
     xlim = plt.xlim()
     plt.plot(xlim, [0]*2, color = 'k')
     plt.xlim(xlim)
     plt.ylim(-0.005, 0.02)
     plt.xlabel("Wavelength")
     plt.ylabel("Fraction of $f_{\lambda}$ Relatve to 5050$\AA$")
-    plt.savefig("sec_order_frac.pdf", bbox_inches = 'tight')
+    plt.savefig(working_dir + "sec_order_frac.pdf", bbox_inches = 'tight')
     plt.close()
 
     plt.figure(figsize = (10, stan_data["n_standard"]*4))
@@ -198,7 +210,7 @@ if fit_params.has_key("sec_order_frac"):
         plt.title(aux_info["standard_names"][i])
         plt.legend(loc = 'best')
         plt.yscale('log')
-    plt.savefig("standards_with_second.pdf", bbox_inches = 'tight')
+    plt.savefig(working_dir + "standards_with_second.pdf", bbox_inches = 'tight')
     plt.close()
 
 
@@ -221,6 +233,6 @@ if fit_params.has_key("azimuth_pars"):
     scaled_azimuths = linspace(-1., 1., 100)
     
     plt.plot(scaled_azimuths, fit_params["azimuth_pars"][0]*scaled_azimuths + fit_params["azimuth_pars"][1]*scaled_azimuths**2. + fit_params["azimuth_pars"][2]*scaled_azimuths**3.)
-    plt.savefig("azimuth_pars.pdf")
+    plt.savefig(working_dir + "azimuth_pars.pdf")
     plt.close()
 
