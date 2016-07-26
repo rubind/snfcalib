@@ -80,7 +80,10 @@ def str_to_HA(thestr):
 
 
 (stan_data, settings, aux_info) = pickle.load(open( "save.pickle", "rb" ) )
-fit_params = pickle.load(open("fit_output.pickle", "rb"))
+try:
+    fit_params = pickle.load(open("fit_output.pickle", "rb"))
+except:
+    fit_params = pickle.load(open(sys.argv[1], "rb"))
 
 for key in fit_params:
     print key,
