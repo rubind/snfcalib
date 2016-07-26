@@ -3,6 +3,8 @@
 
 from numpy import *
 import pystan
+from matplotlib import use
+use("PDF")
 import matplotlib.pyplot as plt
 import time
 import calib_functions
@@ -120,8 +122,22 @@ if settings["run_mcmc"]:
 else:
     m = pystan.StanModel(file="../stan_code.txt")
     
-    fit = m.optimizing(data=stan_data,
-                       #sample_file = getcwd() + "/calib_samples.dat",
-                       init = initfn, verbose = True, iter = 50000, algorithm = "LBFGS")
+    init = initfn()
 
-    pickle.dump(fit, open("fit_output.pickle", 'wb'))
+    iter_count = 1
+    
+    assert stan_data["n_night"] > 1, "The following won't work with n_night = 1!"
+    last_est_standards = init["est_standards"]*0
+
+
+    while 1 - all(isclose(last_est_standards, init["est_standards"])):
+        last_est_standards = init["est_standards"]
+        fit = m.optimizing(data=stan_data,
+                           #sample_file = getcwd() + "/calib_samples.dat",
+                           init = init, verbose = True, iter = 5000, algorithm = "LBFGS")
+
+        pickle.dump(fit, open("fit_output_iter=%03i.pickle" % iter_count, 'wb'))
+        iter_count += 1
+        init = fit
+        
+        print init["est_standards"]
