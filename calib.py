@@ -22,7 +22,7 @@ def initfn():
 
         calibs = []
         for i in range(len(stan_data["obs_fluxes"])):            
-            yvect = stan_data["obs_fluxes"][i]/aux_info["initial_standards"][aux_info["obs_standard_names"][i]]
+            yvect = stan_data["obs_fluxes"][i]*10**(0.4*aux_info["C12_atm"])/aux_info["initial_standards"][aux_info["obs_standard_names"][i]]
             calibs.append(dot(JtJinv, dot(transpose(J), yvect)))
             plt.plot(calibs[-1])
         try:
@@ -33,12 +33,14 @@ def initfn():
             plt.close()
             
         calibs = array(calibs)
-        print calibs.shape
+        print "calibs.shape ", calibs.shape
         calibs[where(isnan(calibs) + isinf(calibs))] = 0.
 
-        median_calib = median(calibs, axis = 0)
-        print median_calib.shape
-
+        
+        calib_by_night = []
+        for i in range(stan_data["n_night"]):
+            inds = where(array(stan_data["obs_nights"]) == i)
+            calib_by_night.append(median(calibs[inds], axis = 0))
 
 
         init = {
@@ -52,7 +54,7 @@ def initfn():
             "sec_order_frac": random.normal(size = stan_data["n_lamb_second"])*0.01,
             
             "est_standards": array([aux_info["initial_standards"][the_stand] for the_stand in aux_info["standard_names"]]),
-            "est_calibs": array([median_calib for i in range(stan_data["n_night"])]),
+            "est_calibs": array(calib_by_night),
             "est_nu": random.random() + 2.
         }
         

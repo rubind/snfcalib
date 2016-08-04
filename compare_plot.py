@@ -7,12 +7,14 @@ from matplotlib.colors import hsv_to_rgb
 
 
 def get_color(this_med, median_ratios):
+    if isnan(this_med):
+        return 'k'
     ind = median_ratios.index(this_med)
     assert ind != -1, "weird ratio!"
 
     ind = float(ind)/(len(median_ratios) - 1.)*5. % 1.
 
-    return ind, hsv_to_rgb(array([[[ind, 1, 1]]]))[0,0]
+    return hsv_to_rgb(array([[[ind, 1, 1]]]))[0,0]
 
 
     
@@ -24,7 +26,7 @@ files2 = [item.split("/")[-1] for item in glob.glob(sys.argv[2] + "/*.txt")]
 print files1
 print files2
 
-plt.figure(figsize = (10,15))
+plt.figure(figsize = (10,100))
 
 star_ratios = {}
 median_ratios = []
@@ -48,12 +50,15 @@ median_ratios.sort()
 print median_ratios
 
 
-for star_name in star_ratios:
+for ind, star_name in enumerate(star_ratios):
     this_med = median(star_ratios[star_name][1])
-    ind, color_bright = get_color(this_med, median_ratios)
+    #color_bright = get_color(this_med, median_ratios)
+    color_bright = 'k'
+    plt.subplot(len(star_ratios), 1, ind+1)
     plt.plot(star_ratios[star_name][0], star_ratios[star_name][1], label = star_name, color = color_bright)
-    plt.text(3500 + ind*6000, this_med, star_name, color = 'k', horizontalalignment = 'center', verticalalignment = 'center', backgroundcolor = color_bright)
-
+    #plt.text(3500 + ind*6000, this_med, star_name, color = 'k', horizontalalignment = 'center', verticalalignment = 'center', backgroundcolor = color_bright)
+    plt.title(star_name)
+    plt.axhline(0)
 
 
 name1 = sys.argv[1].split("/standard")[0].split("/")[-1] # I use standard_txt and standards_txt, so this will have to do.

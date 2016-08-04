@@ -308,7 +308,8 @@ def read_data():
     stan_data["h2o_power"] = read_file("../atmosphere/h2os.txt", [0, 2], wavelengths = stan_data["lambs"])
     stan_data["o2_template"] = read_file("../atmosphere/nonh2o.txt", [0, 1], wavelengths = stan_data["lambs"])
     stan_data["o2_power"] = read_file("../atmosphere/nonh2o.txt", [0, 2], wavelengths = stan_data["lambs"])
-    
+    aux_info["C12_atm"] = read_file("../atmosphere/atmosphericExtinction.txt", [0, 1], wavelengths = stan_data["lambs"])
+   
 
     print "Reading in spectra..."
 
@@ -362,7 +363,8 @@ def read_data():
     stan_data["calib_coeff_matrix"] = transpose(f[0].data)
     f.close()
     stan_data["n_calibcoeff"] = len(stan_data["calib_coeff_matrix"][0])
-    
+ 
+
     return stan_data, settings, aux_info
 
 

@@ -79,7 +79,22 @@ def str_to_HA(thestr):
         parsed = thestr.split(":")
     return thesign*15.*(float(parsed[0]) + float(parsed[1])/60. + float(parsed[1])/3600.)
 
+def pull_by_night(pulls):
+    night_set = unique(stan_data["obs_nights"])
+    assert all(night_set == arange(len(night_set)))
 
+    plt.figure()
+    for i in range(len(night_set)):
+        inds = where(array(stan_data["obs_nights"]) == i)
+        
+        #print inds
+        #print pulls.shape
+        #print pulls[inds].shape
+        plt.plot(i, std(pulls[inds]), '.', color = 'b')
+        if std(pulls[inds]) > 2:
+            plt.text(i, std(pulls[inds]), "%s: %.2g" % (aux_info["night_names"][i], std(pulls[inds])))
+    plt.savefig(working_dir + "pull_by_night.pdf")
+    plt.close()
 
 (stan_data, settings, aux_info) = pickle.load(open( "save.pickle", "rb" ) )
 try:
@@ -94,6 +109,8 @@ except:
     working_dir = "output/"
 
 commands.getoutput("mkdir " + working_dir)
+txt_dir = working_dir + "/standards_txt/"
+commands.getoutput("mkdir " + txt_dir)
 
 for key in fit_params:
     print key,
@@ -123,6 +140,7 @@ mag_resid = -2.5*log10(stan_data["obs_fluxes"]/fit_params["the_model"])
 save_img(mag_resid, working_dir + "resid.fits")
 pulls = (stan_data["obs_fluxes"] - fit_params["the_model"])/stan_data["obs_errs"]
 save_img(pulls, working_dir + "pulls.fits")
+pull_by_night(pulls)
 
 
 
@@ -172,6 +190,7 @@ for i in range(stan_data["n_standard"]):
     ylim = plt.ylim()
     plt.ylim([0, ylim[1]])
     plt.title(aux_info["standard_names"][i])
+    writecol(txt_dir + aux_info["standard_names"][i] + ".txt", [stan_data["lambs"],  fit_params["est_standards"][i]])
 plt.savefig(working_dir + "standards.pdf", bbox_inches = 'tight')
 plt.close()
 
