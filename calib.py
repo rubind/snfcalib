@@ -24,7 +24,11 @@ def initfn():
         for i in range(len(stan_data["obs_fluxes"])):            
             yvect = stan_data["obs_fluxes"][i]*10**(0.4*aux_info["C12_atm"])/aux_info["initial_standards"][aux_info["obs_standard_names"][i]]
             calibs.append(dot(JtJinv, dot(transpose(J), yvect)))
+            plt.subplot(2,1,1)
             plt.plot(calibs[-1])
+            plt.subplot(2,1,2)
+            plt.plot(calibs[-1])
+            plt.yscale('log')
         try:
             plt.savefig("init_calibs.pdf")
             plt.close()
@@ -42,6 +46,13 @@ def initfn():
             inds = where(array(stan_data["obs_nights"]) == i)
             calib_by_night.append(median(calibs[inds], axis = 0))
 
+        init_standards = []
+        for i in range(stan_data["n_standard"]):
+            if stan_data["fund_stand_inds"].count(i) == 0:
+                init_standards.append(aux_info["initial_standards"][aux_info["standard_names"][i]])
+        init_standards = array(init_standards)
+        print "init_standards.shape ", init_standards.shape
+
 
         init = {
             "est_grays": random.normal(size = stan_data["n_obs"])*0.02,
@@ -53,21 +64,21 @@ def initfn():
             "est_ray":  1.,
             "sec_order_frac": random.normal(size = stan_data["n_lamb_second"])*0.01,
             
-            "est_standards": array([aux_info["initial_standards"][the_stand] for the_stand in aux_info["standard_names"]]),
+            "est_standards_par": init_standards,
             "est_calibs": array(calib_by_night),
             "est_nu": random.random() + 2.
         }
         
-        for i in range(len(init["est_standards"])):
-            if any(isinf(init["est_standards"][i])):
-                print init["est_standards"].shape
-                print init["est_standards"][i].shape
+        for i in range(len(init["est_standards_par"])):
+            if any(isinf(init["est_standards_par"][i]) + isnan(init["est_standards_par"][i])):
+                print init["est_standards_par"].shape
+                print init["est_standards_par"][i].shape
                 
-                print init["est_standards"][i]
-                inds = where(isinf(init["est_standards"][i]))
-                inds_good = where(1 - isinf(init["est_standards"][i]))
-                init["est_standards"][i][inds] = max(init["est_standards"][i][inds_good])
-                print init["est_standards"][i]
+                print init["est_standards_par"][i]
+                inds = where(isinf(init["est_standards_par"][i]) + isnan(init["est_standards_par"][i]))
+                inds_good = where(1 - isinf(init["est_standards_par"][i]) - isnan(init["est_standards_par"][i]))
+                init["est_standards_par"][i][inds] = max(init["est_standards_par"][i][inds_good])
+                print init["est_standards_par"][i]
 
 
         for key in init:
@@ -118,7 +129,7 @@ pickle.dump( (stan_data, settings, aux_info), open( "save.pickle", "wb" ) )
 
 if settings["run_mcmc"]:
     pystan.stan(file="../stan_code.txt", data=stan_data,
-                iter=20000, chains=2, n_jobs = 2, sample_file = getcwd() + "/calib_samples.dat", pars = ["est_nu", "est_p"],
+                iter=4000, chains=2, n_jobs = 2, sample_file = getcwd() + "/calib_samples.dat",
                 init = initfn, refresh = 1)
 
 else:
@@ -129,11 +140,11 @@ else:
     iter_count = 1
     
     assert stan_data["n_night"] > 1, "The following won't work with n_night = 1!"
-    last_est_standards = init["est_standards"]*0
+    last_est_standards = init["est_standards_par"]*0
 
 
-    while 1 - all(isclose(last_est_standards, init["est_standards"])):
-        last_est_standards = init["est_standards"]
+    while 1 - all(isclose(last_est_standards, init["est_standards_par"])):
+        last_est_standards = init["est_standards_par"]
         fit = m.optimizing(data=stan_data,
                            #sample_file = getcwd() + "/calib_samples.dat",
                            init = init, verbose = True, iter = 5000, algorithm = "LBFGS")
@@ -142,4 +153,4 @@ else:
         iter_count += 1
         init = fit
         
-        print init["est_standards"]
+        print init["est_standards_par"]

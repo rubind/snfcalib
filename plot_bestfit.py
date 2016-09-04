@@ -10,7 +10,7 @@ import matplotlib.patches as patches
 from matplotlib.backends.backend_pdf import PdfPages
 import commands
 
-def kde_plot(vals, pltname, pad):
+def kde_plot(vals, pltname, pad, dolog = False):
     plt.figure()
     for i in range(len(vals)):
         plt.subplot(len(vals), 1, i+1)
@@ -18,7 +18,13 @@ def kde_plot(vals, pltname, pad):
         xvals = arange(min(vals[i]) - pad[i], max(vals[i]) + pad[i], 0.001)
         plt.plot(xvals, kde(xvals))
     
+
+    if dolog:
+        plt.yscale('log')
+        plt.ylim(plt.ylim()[-1]/100000., plt.ylim()[-1])
+
     plt.savefig(working_dir + pltname)
+
     plt.close()
 
 def NMAD(vals):
@@ -233,7 +239,15 @@ if fit_params.has_key("sec_order_frac"):
     plt.close()
 
 
-kde_plot([fit_params["est_grays"]], "gray_scales.pdf", pad = [0.05])
+
+grays_names = zip(abs(fit_params["est_grays"]), aux_info["blue_files"], aux_info["red_files"])
+grays_names.sort()
+
+for item in grays_names[-len(grays_names)/10:]:
+    print item
+
+
+kde_plot([fit_params["est_grays"]], "gray_scales.pdf", pad = [0.05], dolog = True)
 
 kde_plot([fit_params["est_h2o"], fit_params["est_o2"], fit_params["est_o3"], fit_params["est_tau4000"], fit_params["est_p"]], "atms.pdf", pad = [0.05]*5)
 

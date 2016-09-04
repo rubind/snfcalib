@@ -4,67 +4,82 @@ import matplotlib.pyplot as plt
 import sys
 from FileRead import readcol
 from matplotlib.colors import hsv_to_rgb
+from scipy.interpolate import interp1d
 
 
-def get_color(this_med, median_ratios):
-    if isnan(this_med):
-        return 'k'
-    ind = median_ratios.index(this_med)
-    assert ind != -1, "weird ratio!"
-
-    ind = float(ind)/(len(median_ratios) - 1.)*5. % 1.
-
-    return hsv_to_rgb(array([[[ind, 1, 1]]]))[0,0]
-
-
+def fl_to_nm(fl):
+    if isinstance(fl, list):
+        return [fl_to_nm(item) for item in fl]
+    else:
+        return fl.split("/")[-1]
     
 
 
-files1 = glob.glob(sys.argv[1] + "/*.txt")
-files2 = [item.split("/")[-1] for item in glob.glob(sys.argv[2] + "/*.txt")]
+files_list = [glob.glob(item + "/*.txt") for item in sys.argv[1:]]
 
-print files1
-print files2
+for i in range(len(files_list)):
 
-plt.figure(figsize = (10,100))
+    if len(files_list[i]) < 2:
+        files_list[i] = glob.glob(sys.argv[1+i] + "/standards_txt/*txt")
+    files_list[i].sort()
 
-star_ratios = {}
-median_ratios = []
+unique_stars = fl_to_nm(files_list[0])
 
-for file1 in files1:
-    star_file = file1.split("/")[-1]
-    star_name = star_file.replace(".txt", "")
+print unique_stars
 
-    if files2.count(star_file):
-        [lamb1, flux1] = readcol(file1, 'ff')
-        [lamb2, flux2] = readcol(sys.argv[2] + "/" + star_file, 'ff')
+for i in range(1, len(files_list)):
+    print set(fl_to_nm(files_list[i]))
+    unique_stars = list(set(unique_stars).intersection(set(fl_to_nm(files_list[i]))))
+
+print unique_stars
+
+for i in range(len(files_list)):
+    files_list[i] = [item for item in files_list[i] if unique_stars.count(item.split("/")[-1])]
+
+print files_list
+
+plt.figure(figsize = (10,3*len(unique_stars)))
+
+
+
+    
+for ind, star_name in enumerate(unique_stars):
+    ind0 = where(array(fl_to_nm(files_list[0])) == star_name)[0][0]
+
+    [x0, y0] = readcol(files_list[0][ind0], 'ff')
+
+    for i in range(1, len(files_list)):
+        indi = where(array(fl_to_nm(files_list[i])) == star_name)[0][0]
+
+        [xi, yi] = readcol(files_list[i][indi], 'ff')
         
-        
-        assert all(lamb1 == lamb2), "Difference!" + str(list(lamb1 - lamb2))
-
-        star_ratios[star_name] = [lamb1, -2.5*log10(flux1/flux2)]
-        median_ratios.append(median( star_ratios[star_name][1] ))
+        if not all(x0 == xi):
+            yi = interp1d(xi, yi, kind = 'linear', bounds_error = False)(x0)
         
 
-median_ratios.sort()
-print median_ratios
+        plt.subplot(len(unique_stars), 1, ind+1)
+        plt.plot(x0, -2.5*log10(yi/y0), label = "-2.5*log10(%s/%s)"  % (files_list[i][indi], files_list[0][ind0]))
 
+    plt.legend(loc = 'best', fontsize = 8)
 
-for ind, star_name in enumerate(star_ratios):
-    this_med = median(star_ratios[star_name][1])
-    #color_bright = get_color(this_med, median_ratios)
-    color_bright = 'k'
-    plt.subplot(len(star_ratios), 1, ind+1)
-    plt.plot(star_ratios[star_name][0], star_ratios[star_name][1], label = star_name, color = color_bright)
-    #plt.text(3500 + ind*6000, this_med, star_name, color = 'k', horizontalalignment = 'center', verticalalignment = 'center', backgroundcolor = color_bright)
     plt.title(star_name)
     plt.axhline(0)
 
+ylim = [1000, -1000]
 
-name1 = sys.argv[1].split("/standard")[0].split("/")[-1] # I use standard_txt and standards_txt, so this will have to do.
-name2 = sys.argv[2].split("/standard")[0].split("/")[-1]
+for i in range(len(unique_stars)):
+    plt.subplot(len(unique_stars), 1, i+1)
 
+    ylim = [min(plt.ylim()[0], ylim[0]),
+            max(plt.ylim()[1], ylim[1])]
 
-plt.ylabel("-2.5*log10 " + name1 + " / " + name2)
-plt.savefig("iterative_to_new.pdf")
+ylim = clip(ylim, -0.1, 0.1)
+
+for i in range(len(unique_stars)):
+    plt.subplot(len(unique_stars), 1, i+1)
+    
+    plt.ylim(ylim)
+    
+
+plt.savefig("iterative_to_new.pdf", bbox_inches = 'tight')
 
