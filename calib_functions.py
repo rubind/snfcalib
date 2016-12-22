@@ -184,8 +184,9 @@ def select_nights_and_files(settings):
                 "blue_lambs": blue_lambs, "red_lambs": red_lambs}
     for key in header_keys:
         aux_info[key] = []
-    stan_data = {"obs_nights": [], "obs_airmasses": [], "n_night": 0}
-    
+    stan_data = {"obs_nights": [], "obs_airmasses": [], "n_night": 0, "uncertainty_on_fundamental": settings["uncertainty_on_fundamental"], "scaled_HAs": []}
+
+
 
     for night in sort(list(set(list(possible_inputs["nights"])))):        
         inds = where(possible_inputs["nights"] == night)
@@ -201,10 +202,13 @@ def select_nights_and_files(settings):
             selected_is_blues = list(is_blue_channels[inds])
             selected_standards = list(possible_inputs["targets"][inds])
             selected_airmasses = list(possible_inputs["airmasses"][inds])
+            selected_HAs = list(possible_inputs["HA"][inds])
 
             while selected_files != []:
                 aux_info["obs_standard_names"].append(selected_standards[0])
                 stan_data["obs_airmasses"].append(selected_airmasses[0])
+                if 
+                stan_data["scaled_HAs"].append(selected_HAs[0]/90.)
                 stan_data["obs_nights"].append(stan_data["n_night"])
                 for key in header_keys:
                     aux_info[key].append(selected_header_keys[key][0])
