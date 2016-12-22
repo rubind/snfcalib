@@ -202,13 +202,10 @@ def select_nights_and_files(settings):
             selected_is_blues = list(is_blue_channels[inds])
             selected_standards = list(possible_inputs["targets"][inds])
             selected_airmasses = list(possible_inputs["airmasses"][inds])
-            selected_HAs = list(possible_inputs["HA"][inds])
 
             while selected_files != []:
                 aux_info["obs_standard_names"].append(selected_standards[0])
                 stan_data["obs_airmasses"].append(selected_airmasses[0])
-                if 
-                stan_data["scaled_HAs"].append(selected_HAs[0]/90.)
                 stan_data["obs_nights"].append(stan_data["n_night"])
                 for key in header_keys:
                     aux_info[key].append(selected_header_keys[key][0])
@@ -257,8 +254,15 @@ def select_nights_and_files(settings):
         else:
             print "Not enough data for night ", night
 
+    assert len(aux_info["HA"]) == len(stan_data["obs_airmasses"])
+
+    stan_data["scaled_HAs"] = []
     for i in range(len(aux_info["red_files"])):
         print aux_info["blue_files"][i], aux_info["red_files"][i], stan_data["obs_nights"][i], stan_data["obs_airmasses"][i], aux_info["obs_standard_names"][i]
+        if stan_data["obs_gray_errs"][i] > 0.025:
+            stan_data["scaled_HAs"].append(aux_info["HA"][i]/90.)
+        else:
+            stan_data["scaled_HAs"].append(0.0)
 
     return aux_info, stan_data
     
