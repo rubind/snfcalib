@@ -88,6 +88,15 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb):
     return fluxes, weights
 
 
+def str_to_HA(thestr):
+    if thestr[0] == "-":
+        thesign = -1
+        parsed = thestr[1:].split(":")
+    else:
+        thesign = 1
+        parsed = thestr.split(":")
+    return thesign*15.*(float(parsed[0]) + float(parsed[1])/60. + float(parsed[1])/3600.)
+
 
 def select_nights_and_files(settings):
     if settings["bad_list_file"] != None:
@@ -184,7 +193,7 @@ def select_nights_and_files(settings):
                 "blue_lambs": blue_lambs, "red_lambs": red_lambs}
     for key in header_keys:
         aux_info[key] = []
-    stan_data = {"obs_nights": [], "obs_airmasses": [], "n_night": 0, "uncertainty_on_fundamental": settings["uncertainty_on_fundamental"], "scaled_HAs": []}
+    stan_data = {"obs_nights": [], "obs_airmasses": [], "n_night": 0, "uncertainty_on_fundamental": settings["uncertainty_on_fundamental"]}
 
 
 
@@ -322,8 +331,8 @@ def read_data():
     weights = []
 
     obs_count = 0
-    for blue_file, red_file, standard_name in zip(aux_info["blue_files"], aux_info["red_files"], aux_info["obs_standard_names"]):
-        print "Reading ", obs_count, blue_file, red_file
+    for blue_file, red_file, standard_name, HA in zip(aux_info["blue_files"], aux_info["red_files"], aux_info["obs_standard_names"], aux_info["HA"]):
+        print "Reading ", obs_count, blue_file, red_file, HA
         #snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb)
         flux, weight = read_snf_fits(the_file2 = red_file, the_file4 = blue_file, SNIFS_in_counts = settings["SNIFS_in_counts"], nlamb = stan_data["n_lamb"])
 
@@ -333,7 +342,7 @@ def read_data():
         stan_data["obs_gray_errs"].append(0.02 + 0.01*(standard_name[:2] == "HR") + 0.01*(standard_name[:2] == "HD"))
 
         if stan_data["obs_gray_errs"][-1] > 0.025:
-            stan_data["scaled_HAs"].append(aux_info["HA"][i]/90.)
+            stan_data["scaled_HAs"].append(str_to_HA(HA)/90.)
         else:
             stan_data["scaled_HAs"].append(0.0)
 

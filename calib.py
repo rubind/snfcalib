@@ -66,7 +66,8 @@ def initfn():
             
             "est_standards_par": init_standards,
             "est_calibs": array(calib_by_night),
-            "est_nu": random.random() + 2.
+            "est_nu": random.random() + 2.,
+            "HA_pars": [0.,0.,0.],
         }
         
         for i in range(len(init["est_standards_par"])):

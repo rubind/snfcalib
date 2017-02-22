@@ -112,7 +112,7 @@ transformed parameters {
         }
 
         the_model[i] <- (est_standards[obs_standards[i] + 1] + the_second_model) .* exp(-0.4*log(10.)*(
- 		        est_grays[i] + HA_pars[1]*scaled_HAs[i] + HA_pars[2]*scaled_HAs[i]^2 + HA_pars[3]*scaled_HAs[i]^3
+ 		        est_grays[i] + HA_pars[1]*scaled_HAs[i] + HA_pars[2]*scaled_HAs[i]^2 + HA_pars[3]*scaled_HAs[i]^3 + 
 		        h2o_template .* exp(log(est_h2o[obs_nights[i] + 1] * obs_airmasses[i]) * h2o_power) +
 		        o2_template .* exp(log(obs_airmasses[i]*est_o2[obs_nights[i] + 1]) * o2_power) +
 		        o3_template * obs_airmasses[i] * est_o3[obs_nights[i] + 1] + 

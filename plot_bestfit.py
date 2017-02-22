@@ -1,4 +1,6 @@
 from numpy import *
+from matplotlib import use
+use("PDF")
 import matplotlib.pyplot as plt
 from matplotlib.colors import hsv_to_rgb
 import sys
@@ -10,7 +12,21 @@ import matplotlib.patches as patches
 from matplotlib.backends.backend_pdf import PdfPages
 import commands
 
-def kde_plot(vals, pltname, pad, dolog = False):
+def bin_points(x, y, bins):
+    xvals = [[] for i in range(len(bins) - 1)]
+    yvals = [[] for i in range(len(bins) - 1)]
+
+    for j in range(len(bins) - 1):
+        inds = where((x >= bins[j])*(x < bins[j+1])*(1 - isnan(array(y))))
+        xvals[j] = array(x)[inds]
+        yvals[j] = array(y)[inds]
+
+
+
+    return [mean(item) for item in xvals if len(item) > 1], [mean(item) for item in yvals if len(item) > 1], [std(item, ddof=1)/sqrt(len(item)*1.) for item in yvals if len(item) > 1]
+
+
+def kde_plot(vals, pltname, pad, dolog = False, title = ""):
     plt.figure()
     for i in range(len(vals)):
         plt.subplot(len(vals), 1, i+1)
@@ -22,6 +38,9 @@ def kde_plot(vals, pltname, pad, dolog = False):
     if dolog:
         plt.yscale('log')
         plt.ylim(plt.ylim()[-1]/100000., plt.ylim()[-1])
+
+    if title != "":
+        plt.title(title)
 
     plt.savefig(working_dir + pltname)
 
@@ -53,25 +72,63 @@ def jacobian_to_nodes(jacobian, waves):
     return node_waves_blue, node_waves_red
 
 
-def plot_vs(x, y, pltname, xlabel = "", ylabel = "", hline = None, ylim = None, coloring = None):
-    plt.figure()
-
+def plot_vs(x, y, pltname, xlabel = "", ylabel = "", hline = None, ylim = None, coloring = None, show_bins = False):
     if coloring == None:
-        plt.plot(x, y, '.', color = 'b')
+        nplots = 1
     else:
         coloringarray = array(coloring)
-        for item in unique(coloringarray):
-            inds = where(coloringarray == item)
-            plt.plot(array(x)[inds], array(y)[inds], '.', label = str(item))
-        plt.legend(loc = 'best')
+        unique_coloring = unique(coloringarray)
+        nplots = len(unique_coloring)
 
-    plt.xlabel(xlabel)
-    plt.ylabel(ylabel)
 
-    if hline != None:
-        plt.axhline(hline, color = 'k')
-    if ylim != None:
-        plt.ylim(ylim)
+    plt.figure(figsize = (8, 6*nplots)
+               )
+
+    xlimmax = [1e10, -1e10]
+    ylimmax = [1e10, -1e10]
+
+    if coloring == None:
+        plt.subplot(1, 1, 1)
+        plt.plot(x, y, '.', color = 'b', alpha = 1 - 0.8*show_bins, markeredgewidth = 0)
+
+        if show_bins:
+            binx, biny, bindy = bin_points(array(x), array(y), bins = linspace(array(x).min()*0.99, array(x).max()*1.01, 15))
+            plt.errorbar(binx, biny, yerr=bindy, fmt = '.', color= 'k', capsize = 0, zorder = 3, linewidth = 2)
+            xlimmax[0] = min(xlimmax[0], plt.xlim()[0])
+            xlimmax[1] = max(xlimmax[1], plt.xlim()[1])
+            ylimmax[0] = min(ylimmax[0], plt.ylim()[0])
+            ylimmax[1] = max(ylimmax[1], plt.ylim()[1])
+
+
+    else:
+        for i in range(nplots):
+            inds = where(coloringarray == unique_coloring[i])
+            plt.subplot(nplots, 1, i+1)
+            plt.plot(array(x)[inds], array(y)[inds], '.', label = str(unique_coloring[i]), alpha = 1 - 0.8*show_bins, markeredgewidth = 0)
+            if show_bins:
+                binx, biny, bindy = bin_points(array(x)[inds], array(y)[inds], bins = linspace(array(x).min()*0.99, array(x).max()*1.01, 15))
+                plt.errorbar(binx, biny, yerr=bindy, fmt = '.', color = 'k', capsize = 0, zorder = 3, linewidth = 2)
+
+
+
+            plt.legend(loc = 'best')
+            xlimmax[0] = min(xlimmax[0], plt.xlim()[0])
+            xlimmax[1] = max(xlimmax[1], plt.xlim()[1])
+            ylimmax[0] = min(ylimmax[0], plt.ylim()[0])
+            ylimmax[1] = max(ylimmax[1], plt.ylim()[1])
+
+    for i in range(nplots):
+        plt.subplot(nplots, 1, i+1)
+        plt.xlabel(xlabel)
+        plt.ylabel(ylabel)
+        plt.xlim(xlimmax)
+        plt.ylim(ylimmax)
+        
+    
+        if hline != None:
+            plt.axhline(hline, color = 'k')
+        if ylim != None:
+            plt.ylim(ylim)
     plt.savefig(working_dir + pltname)
     plt.close()
 
@@ -154,7 +211,7 @@ pdf = PdfPages(working_dir + "resid_by_night.pdf")
 
 for i in range(stan_data["n_night"]):
     print i
-    plt.figure(figsize=(10,4))
+    plt.figure(figsize=(10,7))
 
     plt.plot(stan_data["lambs"], 0.05*(stan_data["o2_template"] + stan_data["h2o_template"]), color = 'gray')
 
@@ -162,8 +219,20 @@ for i in range(stan_data["n_night"]):
     assert len(inds[0]) > 1, "Couldn't find " + str(i)
 
     for ind in inds[0]:
-        plt.plot(stan_data["lambs"], mag_resid[ind])
+        thelabel = "%s_%s gray=%.2g %s  RMS pull=%.2g %s" % (
+            str(aux_info["blue_files"][ind]),
+            str(aux_info["red_files"][ind]),
+            fit_params["est_grays"][ind],
+            "!!!"*(abs(fit_params["est_grays"][ind]) > 0.25),
+            std(pulls[ind]),
+            "!!!"*(abs(std(pulls[ind])) > 3)
+            )
 
+            
+        plt.plot(stan_data["lambs"], mag_resid[ind], label = thelabel)
+
+    plt.ylabel("Magnitude Residual")
+    plt.legend(loc = 'best', fontsize = 4)
     plt.title("Night " + str(i))
     pdf.savefig(plt.gcf())
     
@@ -204,6 +273,27 @@ plt.close()
 plt.figure(figsize = (10, stan_data["n_standard"]*4))
 for i in range(stan_data["n_standard"]):
     plt.subplot(stan_data["n_standard"], 1, i+1)
+    inds = where(array(stan_data["obs_standards"]) == i)
+    assert len(inds[0]) > 0, inds
+    print mag_resid.shape
+    print mag_resid[inds].shape
+    
+    plt.plot(stan_data["lambs"], median(mag_resid[inds], axis = 0))
+    plt.axhline(0)
+    
+    plt.title(aux_info["standard_names"][i])
+    
+plt.savefig(working_dir + "median_resid.pdf", bbox_inches = 'tight')
+plt.close()
+
+
+
+
+
+plt.figure(figsize = (10, stan_data["n_standard"]*4))
+for i in range(stan_data["n_standard"]):
+    plt.subplot(stan_data["n_standard"], 1, i+1)
+    
     plt.plot(stan_data["lambs"],  -2.5*log10(fit_params["est_standards"][i] / aux_info["initial_standards"][aux_info["standard_names"][i]]))
     plt.ylim([-0.1, 0.1])
     xlim = plt.xlim()
@@ -247,7 +337,7 @@ for item in grays_names[-len(grays_names)/10:]:
     print item
 
 
-kde_plot([fit_params["est_grays"]], "gray_scales.pdf", pad = [0.05], dolog = True)
+kde_plot([fit_params["est_grays"]], "gray_scales.pdf", pad = [0.05], dolog = True, title = "NMAD: %.4f" % NMAD(fit_params["est_grays"]))
 
 kde_plot([fit_params["est_h2o"], fit_params["est_o2"], fit_params["est_o3"], fit_params["est_tau4000"], fit_params["est_p"]], "atms.pdf", pad = [0.05]*5)
 
@@ -256,8 +346,8 @@ plot_vs(aux_info["ES_XC"], aux_info["HA"], "xc_vs_HA.pdf", "ES_XC", "HA", 0, col
 for key in ["ALTITUDE", "AZIMUTH", "ES_CHI2", "ES_XC", "ES_YC", "ES_XY", "ES_E0", "ES_A0", "ES_A1", "ES_A2", "SEEING", "HA"]:
     print "Plotting ", key
 
-    plot_vs(aux_info[key], fit_params["est_grays"], "gray_vs_" + key + ".pdf", key, "Gray Scale", 0, coloring = stan_data["obs_gray_errs"])
-    plot_vs(aux_info[key], fit_params["est_grays"], "gray_vs_" + key + "_clipped.pdf", key, "Gray Scale", 0, ylim = [-0.2, 0.2], coloring = stan_data["obs_gray_errs"])
+    plot_vs(aux_info[key], fit_params["est_grays"], "gray_vs_" + key + ".pdf", key, "Gray Scale", 0, coloring = stan_data["obs_gray_errs"], show_bins = True)
+    plot_vs(aux_info[key], fit_params["est_grays"], "gray_vs_" + key + "_clipped.pdf", key, "Gray Scale", 0, ylim = [-0.2, 0.2], coloring = stan_data["obs_gray_errs"], show_bins = True)
 
 
 
