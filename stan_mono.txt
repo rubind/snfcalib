@@ -1,0 +1,108 @@
+data {
+    int <lower=1> n_obs;
+    int <lower=1> n_night;
+    int <lower=1> n_standard;
+    int <lower=1> n_calibcoeff;
+
+
+    int <lower=1> n_fundstandard;
+    int <lower=0> fund_stand_inds[n_fundstandard];
+    
+
+    int <lower=0> obs_standards[n_obs];
+    int <lower=0> obs_nights[n_obs];
+    real <lower=0> obs_gray_errs[n_obs];
+    real <lower=0> obs_airmasses[n_obs];
+
+    real obs_fluxes[n_obs];
+    real obs_errs[n_obs];
+    real obs_fundstandard[n_fundstandard];
+
+    real uncertainty_on_fundamental;
+
+    vector [n_obs] scaled_HAs;
+}
+
+transformed data {
+    int nonfund_stand_inds [n_standard - n_fundstandard];
+    int fund_first;
+
+    fund_first <- 0;
+
+    for (i in 1:n_standard - n_fundstandard) {
+
+        for (j in 1:n_fundstandard) {
+            if (fund_stand_inds[j] == i+fund_first - 1) { // Correct because I'm indexing from 0
+                fund_first <- fund_first + 1;
+            }
+        }
+        nonfund_stand_inds[i] <- i+fund_first - 1;
+    }
+
+    print ("n_standard", n_standard)
+    print ("n_fundstandard", n_fundstandard)
+    print ("nonfund_stand_inds ", nonfund_stand_inds);
+    print ("fund_stand_inds ", fund_stand_inds);
+}
+
+parameters {
+
+    vector <lower = -10, upper = 1000000> [n_standard - n_fundstandard] est_standards_par;
+
+
+    real <lower=1, upper = 10> est_nu;
+    real <lower = -10, upper = 10> est_grays [n_obs];
+    vector <lower = -10, upper = 100> [n_night] est_calibs ;
+
+    vector [n_night] atm_k;
+    real <lower = 0> atm_k_0;
+    real <lower = 0> atm_k_sig;
+    real <lower = 2> atm_k_nu;
+
+    vector [3] HA_pars;
+}
+
+transformed parameters {
+    real the_model[n_obs];
+    vector [n_standard] est_standards;
+    
+
+    //    int <lower=0> n_lamb_second;
+    //    vector [n_standard] mean_first_order;
+    //	  vector <lower = -0.1, upper = 5> [n_lamb_second] sec_order_frac;
+    //    vector [n_lamb] the_second_model;
+
+    for (i in 1:n_standard - n_fundstandard) {
+        est_standards[nonfund_stand_inds[i] + 1] <- est_standards_par[i];
+    }
+
+    for (i in 1:n_fundstandard) {
+        est_standards[fund_stand_inds[i] + 1] <- obs_fundstandard[i];
+    }
+
+
+    
+    for (i in 1:n_obs) {
+    
+        the_model[i] <- est_standards[obs_standards[i] + 1] * est_calibs[obs_nights[i] + 1] * exp(-0.4*log(10.)*(
+ 		        est_grays[i] + HA_pars[1]*scaled_HAs[i] + HA_pars[2]*scaled_HAs[i]^2 + HA_pars[3]*scaled_HAs[i]^3 + 
+		        obs_airmasses[i] * atm_k[obs_nights[i] + 1]
+		        ));
+
+    }
+
+}
+
+model {
+    for (i in 1:n_obs) {
+        obs_fluxes[i] ~ normal(the_model[i], obs_errs[i]);
+    }
+
+    for (i in 1:n_obs) {
+        0 ~ student_t(est_nu, est_grays[i], obs_gray_errs[i]);
+    }
+
+    atm_k ~ student_t(atm_k_nu, atm_k_0, atm_k_sig);
+
+    HA_pars ~ normal(0, 0.2);
+}
