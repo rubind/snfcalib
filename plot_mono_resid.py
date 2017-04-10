@@ -142,10 +142,19 @@ mono_pickles = glob.glob("pickle_files/*")
 mono_pickles.sort()
 
 nwave = len(mono_pickles)
+waves = [float(item.split("wv=")[-1].split(".txt")[0]) for item in mono_pickles]
+
+assert sorted(waves) == waves
+
 
 print mono_pickles
 
-all_wave_resid = zeros(nwave, dtype=float64)
+all_wave_resid = zeros([n_obs, nwave], dtype=float64)
+for i in range(nwave):
+    fit_results = pickle.load(open(mono_pickles[i], "rb" ) )
+    for key in fit_results:
+        print key
+    fslkjfsd
 
 
 for key in ["ALTITUDE", "AZIMUTH", "ES_CHI2", "ES_XC", "ES_YC", "ES_XY", "ES_E0", "ES_A0", "ES_A1", "ES_A2", "SEEING", "HA"]:
