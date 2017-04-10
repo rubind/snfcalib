@@ -120,12 +120,6 @@ def str_to_HA(thestr):
 (stan_data, settings, aux_info) = pickle.load(open( "save.pickle", "rb" ) )
 
 
-for key in fit_params:
-    print key,
-    try:
-        print fit_params[key].shape
-    except:
-        print
 
 for key in stan_data:
     print "stan_data", key,
