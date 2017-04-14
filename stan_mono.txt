@@ -21,6 +21,7 @@ data {
     real uncertainty_on_fundamental;
 
     vector [n_obs] scaled_HAs;
+    real student_t_nu;
 }
 
 transformed data {
@@ -47,12 +48,12 @@ transformed data {
 
 parameters {
 
-    vector <lower = -10, upper = 1000000> [n_standard - n_fundstandard] est_standards_par;
+    vector [n_standard - n_fundstandard] est_standards_par;
 
 
     real <lower=1, upper = 10> est_nu;
-    real <lower = -10, upper = 10> est_grays [n_obs];
-    vector <lower = -10, upper = 100> [n_night] est_calibs ;
+
+    vector [n_night] est_calibs ;
 
     vector [n_night] atm_k;
     real <lower = 0> atm_k_0;
@@ -84,10 +85,9 @@ transformed parameters {
     
     for (i in 1:n_obs) {
     
-        the_model[i] <- est_standards[obs_standards[i] + 1] * est_calibs[obs_nights[i] + 1] * exp(-0.4*log(10.)*(
- 		        est_grays[i] + HA_pars[1]*scaled_HAs[i] + HA_pars[2]*scaled_HAs[i]^2 + HA_pars[3]*scaled_HAs[i]^3 + 
-		        obs_airmasses[i] * atm_k[obs_nights[i] + 1]
-		        ));
+        the_model[i] <- est_standards[obs_standards[i] + 1] + est_calibs[obs_nights[i] + 1] +
+			HA_pars[1]*scaled_HAs[i] + HA_pars[2]*scaled_HAs[i]^2 + HA_pars[3]*scaled_HAs[i]^3 + 
+		        obs_airmasses[i] * atm_k[obs_nights[i] + 1];
 
     }
 
@@ -95,14 +95,15 @@ transformed parameters {
 
 model {
     for (i in 1:n_obs) {
-        obs_fluxes[i] ~ normal(the_model[i], obs_errs[i]);
+        obs_fluxes[i] ~ student_t(student_t_nu, the_model[i], sqrt(obs_errs[i]^2 + obs_gray_errs[i]^2));
     }
 
-    for (i in 1:n_obs) {
-        0 ~ student_t(est_nu, est_grays[i], obs_gray_errs[i]);
-    }
-
-    atm_k ~ student_t(atm_k_nu, atm_k_0, atm_k_sig);
+    //atm_k ~ student_t(atm_k_nu, atm_k_0, atm_k_sig);
+    atm_k ~ normal(atm_k_0, atm_k_sig);
+    
 
     HA_pars ~ normal(0, 0.2);
+
+    est_nu ~ normal(10, 10);
+    atm_k_nu ~ normal(10, 10);
 }
