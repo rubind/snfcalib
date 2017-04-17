@@ -144,9 +144,6 @@ mono_pickles.sort()
 nwave = len(mono_pickles)
 waves = [float(item.split("wv=")[-1].split(".txt")[0]) for item in mono_pickles]
 
-print waves
-print sorted(waves)
-assert sorted(waves) == waves
 
 
 print mono_pickles
