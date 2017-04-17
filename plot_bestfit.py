@@ -219,13 +219,15 @@ for i in range(stan_data["n_night"]):
     assert len(inds[0]) > 1, "Couldn't find " + str(i)
 
     for ind in inds[0]:
+        print ind
+
         thelabel = "%s_%s gray=%.2g %s  RMS pull=%.2g %s" % (
             str(aux_info["blue_files"][ind]),
             str(aux_info["red_files"][ind]),
             fit_params["est_grays"][ind],
-            "!!!"*(abs(fit_params["est_grays"][ind]) > 0.25),
+            "!!!"*int(abs(fit_params["est_grays"][ind]) > 0.25),
             std(pulls[ind]),
-            "!!!"*(abs(std(pulls[ind])) > 3)
+            "!!!"*int(abs(std(pulls[ind])) > 3)
             )
 
             
