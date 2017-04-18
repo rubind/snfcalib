@@ -152,7 +152,7 @@ transformed parameters {
 		        rayleigh_template * obs_airmasses[i] * est_ray +
 		        est_tau4000[obs_nights[i] + 1]* obs_airmasses[i] *exp(est_p[obs_nights[i] + 1]*log(lambs/4000.))
 		        //Strange parameterization is for vectorization. Exp is vectorized.
-		        )) .* (calib_coeff_matrix * est_calibs[obs_nights[i] + 1]);
+		        ) .* (calib_coeff_matrix * est_calibs[obs_nights[i] + 1]);
 
     }
 
