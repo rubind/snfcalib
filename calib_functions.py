@@ -121,8 +121,15 @@ def select_nights_and_files(settings):
     print "Reading targets from fits files..."
     possible_inputs["targets"] = []
     possible_inputs["airmasses"] = []
-    header_keys = ["ALTITUDE", "AZIMUTH", "JD", "ES_CHI2", "ES_PARAN", "ES_XC", "ES_YC",
-                   "ES_XY", "ES_E0", "ES_A0", "ES_A1", "ES_A2", "SEEING", "ES_SFLUX", "ES_TFLUX", "HA"]
+    header_keys = ["ALTITUDE", "AZIMUTH", "JD", "HA",
+                   "ES_CHI2_B", "ES_CHI2_R", "ES_PARAN_B", "ES_PARAN_R",
+                   "ES_XC_B", "ES_XC_R", "ES_YC_B", "ES_YC_R",
+                   "ES_XY_B", "ES_XY_R", "ES_E0_B", "ES_E0_R",
+                   "ES_A0_B", "ES_A0_R", "ES_A1_B", "ES_A1_R",
+                   "ES_A2_B", "ES_A2_R", "SEEING_B", "SEEING_R",
+                   "ES_SFLUX_B", "ES_SFLUX_R", "ES_TFLUX_B", "ES_TFLUX_R",
+                   "DETTEMP_B", "DETTEMP_R", "SPECRES_B", "SPECRES_R"]
+
     for key in header_keys:
         possible_inputs[key] = []
 
@@ -134,8 +141,20 @@ def select_nights_and_files(settings):
         possible_inputs["targets"].append(f[0].header["OBJECT"])
         possible_inputs["airmasses"].append(f[0].header["AIRMASS"])
         for key in header_keys:
-            possible_inputs[key].append(f[0].header[key])
-
+            if header_keys[-2:] != "B" and header_keys[-2:] != "R":
+                possible_inputs[key].append(f[0].header[key])
+            else:
+                if possible_file.count(settings["blue_name"]): # B
+                    if header_keys[-2:] == "B":
+                        possible_inputs[key].append(f[0].header[key[:-2]])
+                    else:
+                        possible_inputs[key].append(None)
+                elif possible_file.count(settings["red_name"]): # R
+                    if header_keys[-2:] == "R":
+                        possible_inputs[key].append(f[0].header[key[:-2]])
+                    else:
+                        possible_inputs[key].append(None)
+                        
         crval = f[0].header["CRVAL1"]
         cdelt = f[0].header["CDELT1"]
         lambs = crval + cdelt*arange(float(len(f[0].data)))
@@ -157,7 +176,7 @@ def select_nights_and_files(settings):
 
     print settings["use_only_these_stars"] 
     if settings["use_only_these_stars"] != [None]:
-        print "Selecting..."
+        print "Selecting only these stars..."
         inds = where(
             [settings["use_only_these_stars"].count(item) > 0 for item in possible_inputs["targets"]])
 
@@ -165,7 +184,7 @@ def select_nights_and_files(settings):
             possible_inputs[key] = array(possible_inputs[key][inds])
 
     if settings["exclude_these_stars"] != [None]:
-        print "Selecting..."
+        print "Removing these stars..."
         inds = where(
             [settings["exclude_these_stars"].count(item) == 0 for item in possible_inputs["targets"]])
 
@@ -213,6 +232,8 @@ def select_nights_and_files(settings):
             selected_airmasses = list(possible_inputs["airmasses"][inds])
 
             while selected_files != []:
+                # Process each file in turn, matching blue and red
+
                 aux_info["obs_standard_names"].append(selected_standards[0])
                 stan_data["obs_airmasses"].append(selected_airmasses[0])
                 stan_data["obs_nights"].append(stan_data["n_night"])
@@ -263,7 +284,8 @@ def select_nights_and_files(settings):
         else:
             print "Not enough data for night ", night
 
-    assert len(aux_info["HA"]) == len(stan_data["obs_airmasses"])
+    for key in header_keys:
+        assert len(aux_info[key]) == len(stan_data["obs_airmasses"])
 
     for i in range(len(aux_info["red_files"])):
         print aux_info["blue_files"][i], aux_info["red_files"][i], stan_data["obs_nights"][i], stan_data["obs_airmasses"][i], aux_info["obs_standard_names"][i]
