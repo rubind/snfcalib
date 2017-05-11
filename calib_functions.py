@@ -213,7 +213,7 @@ def select_nights_and_files(settings):
             f = pyfits.open(possible_inputs["red_files"][i])
             for key in header_keys:
                 if header_keys[-2:] == "_R":
-                    possible_inputs[key].append(f[0].header[key])
+                    possible_inputs[key].append(f[0].header[key[:-2]])
             f.close()
         else:
             for key in header_keys:
@@ -224,7 +224,7 @@ def select_nights_and_files(settings):
             f = pyfits.open(possible_inputs["blue_files"][i])
             for key in header_keys:
                 if header_keys[-2:] == "_B":
-                    possible_inputs[key].append(f[0].header[key])
+                    possible_inputs[key].append(f[0].header[key[:-2]])
             f.close()
         else:
             for key in header_keys:
