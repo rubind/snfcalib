@@ -302,8 +302,8 @@ def select_nights_and_files(settings):
                 for key in header_keys:
                     aux_info[key].append(possible_inputs[key][ind])
 
-                    aux_info["blue_files"].append(possible_inputs["blue_files"][ind])
-                    aux_info["red_files"].append(possible_inputs["red_files"][ind])
+                aux_info["blue_files"].append(possible_inputs["blue_files"][ind])
+                aux_info["red_files"].append(possible_inputs["red_files"][ind])
 
             stan_data["n_night"] += 1
         else:
