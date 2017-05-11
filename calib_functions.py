@@ -173,7 +173,7 @@ def select_nights_and_files(settings):
             possible_inputs["airmasses"].append(f[0].header["AIRMASS"])
 
             for key in header_keys:
-                if header_keys[-2:] != "_B" and header_keys[-2:] != "_R":
+                if key[-2:] != "_B" and key[-2:] != "_R":
                     possible_inputs[key].append(f[0].header[key])
             f.close()
         else:
@@ -182,7 +182,7 @@ def select_nights_and_files(settings):
             possible_inputs["airmasses"].append(f[0].header["AIRMASS"])
 
             for key in header_keys:
-                if header_keys[-2:] != "_B" and header_keys[-2:] != "_R":
+                if key[-2:] != "_B" and key[-2:] != "_R":
                     possible_inputs[key].append(f[0].header[key])
             f.close()
 
@@ -212,31 +212,33 @@ def select_nights_and_files(settings):
         if possible_inputs["red_files"][i] != None:
             f = pyfits.open(possible_inputs["red_files"][i])
             for key in header_keys:
-                if header_keys[-2:] == "_R":
+                if key[-2:] == "_R":
                     possible_inputs[key].append(f[0].header[key[:-2]])
             f.close()
         else:
             for key in header_keys:
-                if header_keys[-2:] == "_R":
+                if key[-2:] == "_R":
                     possible_inputs[key].append(None)
 
         if possible_inputs["blue_files"][i] != None:
             f = pyfits.open(possible_inputs["blue_files"][i])
             for key in header_keys:
-                if header_keys[-2:] == "_B":
+                if key[-2:] == "_B":
                     possible_inputs[key].append(f[0].header[key[:-2]])
             f.close()
         else:
             for key in header_keys:
-                if header_keys[-2:] == "_B":
+                if key[-2:] == "_B":
                     possible_inputs[key].append(None)
 
         print ".",
     print
 
+
+
     for key in possible_inputs:
         possible_inputs[key] = array(possible_inputs[key])
-        assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key
+        assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key])) + str(possible_inputs[key])
 
     print "Selecting stars..."
 
@@ -248,7 +250,7 @@ def select_nights_and_files(settings):
 
         for key in possible_inputs:
             possible_inputs[key] = array(possible_inputs[key][inds])
-            assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key
+            assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key]))
 
     if settings["exclude_these_stars"] != [None]:
         print "Removing these stars..."
@@ -257,7 +259,7 @@ def select_nights_and_files(settings):
 
         for key in possible_inputs:
             possible_inputs[key] = array(possible_inputs[key][inds])
-            assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key
+            assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key]))
 
     print "Sorting..."
     
@@ -266,7 +268,7 @@ def select_nights_and_files(settings):
     print "Argsorted"
     for key in possible_inputs:
         possible_inputs[key] = array(possible_inputs[key][inds])
-        assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key
+        assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key]))
 
     
 
