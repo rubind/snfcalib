@@ -110,13 +110,41 @@ def select_nights_and_files(settings):
     # Inputs
     possible_inputs = {}
 
-    possible_inputs["files"] = glob.glob(settings["input_files"])
-    print "Read ", len(possible_inputs["files"])
-    possible_inputs["files"] = array([item for item in possible_inputs["files"] if (bad_fits_files.count(item.split("/")[-1]) == 0)])
-    print "Excluding bad ", len(possible_inputs["files"])
+    fl_list = glob.glob(settings["input_files"])
+    print "Read ", len(fl_list)
+    fl_list = [item for item in fl_list if (bad_fits_files.count(item.split("/")[-1]) == 0)]
+    print "Excluding bad ", len(fl_list)
 
-    possible_inputs["nights"] = array([item.split("/")[-1].replace("spec_P", "")[:6] for item in possible_inputs["files"]])
-    
+    possible_inputs["red_files"] = []
+    possible_inputs["blue_files"] = []
+    possible_inputs["nights"] = []
+
+    for fl in fl_list:
+        if fl.count(settings["blue_name"]): # Blue file
+            redfl = fl.replace(settings["blue_name"], settings["red_name"])
+            bluefl = fl + ""
+        elif fl.count(settings["red_name"]):
+            redfl = fl + ""
+            bluefl = fl.replace(settings["red_name"], settings["blue_name"])
+        else:
+            assert 0
+        
+        # Have we already done this?
+        if possible_inputs["red_files"].count(redfl) or possible_inputs["blue_files"].count(bluefl):
+            pass
+        else:
+            # New file
+            if fl_list.count(redfl):
+                possible_inputs["red_files"].append(redfl)
+            else:
+                possible_inputs["red_files"].append(None)
+
+            if fl_list.count(bluefl):
+                possible_inputs["blue_files"].append(bluefl)
+            else:
+                possible_inputs["blue_files"].append(None)
+            possible_inputs["nights"].append(redfl.split("/")[-1].replace("spec_P", "")[:6])
+
         
     print "Reading targets from fits files..."
     possible_inputs["targets"] = []
@@ -136,41 +164,79 @@ def select_nights_and_files(settings):
     red_lambs = None
     blue_lambs = None
 
-    for possible_file in possible_inputs["files"]:
-        f = pyfits.open(possible_file)
-        possible_inputs["targets"].append(f[0].header["OBJECT"])
-        possible_inputs["airmasses"].append(f[0].header["AIRMASS"])
-        for key in header_keys:
-            if header_keys[-2:] != "B" and header_keys[-2:] != "R":
-                possible_inputs[key].append(f[0].header[key])
-            else:
-                if possible_file.count(settings["blue_name"]): # B
-                    if header_keys[-2:] == "B":
-                        possible_inputs[key].append(f[0].header[key[:-2]])
-                    else:
-                        possible_inputs[key].append(None)
-                elif possible_file.count(settings["red_name"]): # R
-                    if header_keys[-2:] == "R":
-                        possible_inputs[key].append(f[0].header[key[:-2]])
-                    else:
-                        possible_inputs[key].append(None)
-                        
-        crval = f[0].header["CRVAL1"]
-        cdelt = f[0].header["CDELT1"]
-        lambs = crval + cdelt*arange(float(len(f[0].data)))
+    for i in range(len(possible_inputs["red_files"])):
 
-        if crval < 4000:
-            assert all(blue_lambs == lambs) or (blue_lambs == None), "blue_lambs weird! " + possible_file
-            blue_lambs = lambs
+        if possible_inputs["red_files"][i] != None:
+            # If red file found, load target from that
+            f = pyfits.open(possible_inputs["red_files"][i])
+            possible_inputs["targets"].append(f[0].header["OBJECT"])
+            possible_inputs["airmasses"].append(f[0].header["AIRMASS"])
+
+            for key in header_keys:
+                if header_keys[-2:] != "_B" and header_keys[-2:] != "_R":
+                    possible_inputs[key].append(f[0].header[key])
+            f.close()
         else:
-            assert all(red_lambs == lambs) or (red_lambs == None), "red_lambs weird! " + possible_file
+            f = pyfits.open(possible_inputs["blue_files"][i])
+            possible_inputs["targets"].append(f[0].header["OBJECT"])
+            possible_inputs["airmasses"].append(f[0].header["AIRMASS"])
+
+            for key in header_keys:
+                if header_keys[-2:] != "_B" and header_keys[-2:] != "_R":
+                    possible_inputs[key].append(f[0].header[key])
+            f.close()
+
+
+        # Load and check wavelengths
+
+        if possible_inputs["red_files"][i] != None:
+            f = pyfits.open(possible_inputs["red_files"][i])
+            crval = f[0].header["CRVAL1"]
+            cdelt = f[0].header["CDELT1"]
+            lambs = crval + cdelt*arange(float(len(f[0].data)))
+            assert all(red_lambs == lambs) or (red_lambs == None), "red_lambs weird! " + possible_inputs["red_files"][i]
             red_lambs = lambs
-        f.close()
+            f.close()
+
+        if possible_inputs["blue_files"][i] != None:
+            f = pyfits.open(possible_inputs["blue_files"][i])
+            crval = f[0].header["CRVAL1"]
+            cdelt = f[0].header["CDELT1"]
+            lambs = crval + cdelt*arange(float(len(f[0].data)))
+            assert all(blue_lambs == lambs) or (blue_lambs == None), "blue_lambs weird! " + possible_inputs["blue_files"][i]
+            blue_lambs = lambs
+            f.close()
+        
+        # Now, load header_keys for both _B and _R
+
+        if possible_inputs["red_files"][i] != None:
+            f = pyfits.open(possible_inputs["red_files"][i])
+            for key in header_keys:
+                if header_keys[-2:] == "_R":
+                    possible_inputs[key].append(f[0].header[key])
+            f.close()
+        else:
+            for key in header_keys:
+                if header_keys[-2:] == "_R":
+                    possible_inputs[key].append(None)
+
+        if possible_inputs["blue_files"][i] != None:
+            f = pyfits.open(possible_inputs["blue_files"][i])
+            for key in header_keys:
+                if header_keys[-2:] == "_B":
+                    possible_inputs[key].append(f[0].header[key])
+            f.close()
+        else:
+            for key in header_keys:
+                if header_keys[-2:] == "_B":
+                    possible_inputs[key].append(None)
+
         print ".",
     print
 
     for key in possible_inputs:
         possible_inputs[key] = array(possible_inputs[key])
+        assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key
 
     print "Selecting stars..."
 
@@ -182,6 +248,7 @@ def select_nights_and_files(settings):
 
         for key in possible_inputs:
             possible_inputs[key] = array(possible_inputs[key][inds])
+            assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key
 
     if settings["exclude_these_stars"] != [None]:
         print "Removing these stars..."
@@ -190,6 +257,7 @@ def select_nights_and_files(settings):
 
         for key in possible_inputs:
             possible_inputs[key] = array(possible_inputs[key][inds])
+            assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key
 
     print "Sorting..."
     
@@ -198,13 +266,8 @@ def select_nights_and_files(settings):
     print "Argsorted"
     for key in possible_inputs:
         possible_inputs[key] = array(possible_inputs[key][inds])
+        assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key
 
-    is_blue_channels = array([item.count(settings["blue_name"]) for item in possible_inputs["files"]])
-    is_red_channels = array([item.count(settings["red_name"]) for item in possible_inputs["files"]])
-    if not all(is_blue_channels + is_red_channels == 1):
-        print "Weird file(s) found!"
-        print possible_inputs["files"][where(is_blue_channels + is_red_channels != 1)]
-        raise NameError("Quitting now!")
     
 
     # Outputs
@@ -218,71 +281,31 @@ def select_nights_and_files(settings):
 
     for night in sort(list(set(list(possible_inputs["nights"])))):        
         inds = where(possible_inputs["nights"] == night)
+        
+        this_night_red = possible_inputs["red_files"][inds]
+        this_night_blue = possible_inputs["blue_files"][inds]
 
-        if sum(is_blue_channels[inds]) > 1 and sum(is_red_channels[inds]) > 1:
+        this_night_red = [item for item in this_night_red if item != None]
+        this_night_blue = [item for item in this_night_blue if item != None]
+
+        if (len(this_night_red) > 1) and (len(this_night_blue) > 1):
             print "Found useful night ", night
             aux_info["night_names"].append(night)
 
-            selected_header_keys = {}
-            for key in header_keys:
-                selected_header_keys[key] = list(possible_inputs[key][inds])
-            selected_files = list(possible_inputs["files"][inds])
-            selected_is_blues = list(is_blue_channels[inds])
-            selected_standards = list(possible_inputs["targets"][inds])
-            selected_airmasses = list(possible_inputs["airmasses"][inds])
-
-            while selected_files != []:
-                # Process each file in turn, matching blue and red
-
-                aux_info["obs_standard_names"].append(selected_standards[0])
-                stan_data["obs_airmasses"].append(selected_airmasses[0])
+            
+            for ind in inds:
+                aux_info["obs_standard_names"].append(possible_inputs["targets"][ind])
+                stan_data["obs_airmasses"].append(possible_inputs["airmasses"][ind])
                 stan_data["obs_nights"].append(stan_data["n_night"])
                 for key in header_keys:
-                    aux_info[key].append(selected_header_keys[key][0])
+                    aux_info[key].append(possible_inputs[key][ind])
 
-
-                if selected_is_blues[0]:
-                    other_file_name = selected_files[0].replace(settings["blue_name"], settings["red_name"])
-                else:
-                    other_file_name = selected_files[0].replace(settings["red_name"], settings["blue_name"])
-
-                if selected_files.count(other_file_name):
-                    if selected_is_blues[0]:
-                        aux_info["blue_files"].append(selected_files[0])
-                        aux_info["red_files"].append(other_file_name)
-                    else:
-                        aux_info["red_files"].append(selected_files[0])
-                        aux_info["blue_files"].append(other_file_name)
-
-                    del selected_is_blues[selected_files.index(other_file_name)]
-                    del selected_standards[selected_files.index(other_file_name)]
-                    del selected_airmasses[selected_files.index(other_file_name)]
-
-                    for key in header_keys:
-                        del selected_header_keys[key][selected_files.index(other_file_name)]
-
-                    del selected_files[selected_files.index(other_file_name)] # Must be last!
-   
-                else:
-                    if selected_is_blues[0]:
-                        aux_info["blue_files"].append(selected_files[0])
-                        aux_info["red_files"].append(None)
-                    else:
-                        aux_info["blue_files"].append(None)
-                        aux_info["red_files"].append(selected_files[0])
-                    
-                del selected_is_blues[0]
-                del selected_files[0]
-                del selected_standards[0]
-                del selected_airmasses[0]
-                for key in header_keys:
-                    del selected_header_keys[key][0]
-
-
+                    aux_info["blue_files"].append(possible_inputs["blue_files"][ind])
+                    aux_info["red_files"].append(possible_inputs["red_files"][ind])
 
             stan_data["n_night"] += 1
         else:
-            print "Not enough data for night ", night
+            print "Not enough data for night ", night, possible_inputs["red_files"][inds], possible_inputs["blue_files"][inds]
 
     for key in header_keys:
         assert len(aux_info[key]) == len(stan_data["obs_airmasses"])
