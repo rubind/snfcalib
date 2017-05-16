@@ -12,6 +12,7 @@ from os import getcwd
 import cPickle as pickle
 from DavidsNM import save_img
 import commands
+import sys
 
 def NMAD(vals):
     return 1.426*median(abs(array(vals) - median(vals)))
@@ -22,7 +23,8 @@ commands.getoutput("mkdir pickle_files")
 (orig_stan_data, settings, aux_info) = pickle.load(open("save.pickle", 'rb'))
 
 
-winds = arange(0, orig_stan_data["n_lamb"], 20)
+#winds = arange(0, orig_stan_data["n_lamb"])#, 20)
+ind = int(sys.argv[1])
 
 wvals = []
 standard_measures = {}
@@ -32,12 +34,13 @@ for key in aux_info["standard_names"]:
     standard_measures[key] = []
     standard_dmeasures[key] = []
 
-for ind in winds:
+if 1:
     stan_data = deepcopy(orig_stan_data)
     stan_data["student_t_nu"] = settings["student_t_nu"][0]
 
     for key in ["obs_fluxes", "obs_errs", "obs_fundstandard"]:
         stan_data[key] = array(stan_data[key])[:,ind]
+
 
 
     stan_data["obs_errs"] = 2.5/log(10.) * stan_data["obs_errs"]/stan_data["obs_fluxes"]
@@ -50,13 +53,33 @@ for ind in winds:
     
     stan_data["obs_fundstandard"] = -2.5*log10(stan_data["obs_fundstandard"])
 
+    nonfund_stand_inds = []
+    j = 0
+    for i in range(stan_data["n_standard"] - stan_data["n_fundstandard"]):
+        while list(stan_data["fund_stand_inds"]).count(i+j) > 0:
+            j += 1
+        nonfund_stand_inds.append(i+j)
     
+    stan_data["nonfund_stand_inds"] = nonfund_stand_inds
+    print stan_data["nonfund_stand_inds"], stan_data["fund_stand_inds"]
+
+    JD_wrt_mid = []
+    for i in range(stan_data["n_obs"]):
+        night_inds = where(array(stan_data["obs_nights"]) == stan_data["obs_nights"][i])
+        JD_night = array(aux_info["JD"])[night_inds]
+        JD_night = mean(JD_night)
+        JD_wrt_mid.append(aux_info["JD"][i] - JD_night)
+
+    stan_data["JD_wrt_mid"] = JD_wrt_mid
+    print "JD_wrt_mid", JD_wrt_mid
+
     fit = pystan.stan(file="../stan_mono.txt", data=stan_data,
-                      iter=2000, chains=4, n_jobs = 4,# sample_file = getcwd() + "/calib_samples.dat",
+                      iter=2000, chains=4, n_jobs = 8,# sample_file = getcwd() + "/calib_samples.dat",
                   refresh = 10)
 
     fit_params = fit.extract(permuted=True)
-    pickle.dump(fit_params, open("pickle_files/pickle_%04i_wv=%.2f.txt" % (ind, stan_data["lambs"][ind]), 'wb'))
+    if ind % 20 == 0:
+        pickle.dump(fit_params, open("pickle_files/pickle_%04i_wv=%.3f.txt" % (ind, stan_data["lambs"][ind]), 'wb'))
 
     est_standards = 10.**(-0.4*fit_params["est_standards"])
 
@@ -72,6 +95,7 @@ for ind in winds:
 
     print fit
 
+"""
 for key in standard_measures:
     f = open("standards_txt/" + key + ".txt", 'w')
     for x, y, dy in zip(wvals, standard_measures[key], standard_dmeasures[key]):
@@ -79,4 +103,4 @@ for key in standard_measures:
         f.flush()
 
     f.close()
-
+"""

@@ -279,8 +279,8 @@ def select_nights_and_files(settings):
         aux_info[key] = []
     stan_data = {"obs_nights": [], "obs_airmasses": [], "n_night": 0, "uncertainty_on_fundamental": settings["uncertainty_on_fundamental"]}
 
-
-
+    
+    
     for night in sort(list(set(list(possible_inputs["nights"])))):        
         inds = where(possible_inputs["nights"] == night)
         
@@ -295,7 +295,7 @@ def select_nights_and_files(settings):
             aux_info["night_names"].append(night)
 
             
-            for ind in inds:
+            for ind in inds[0]:
                 aux_info["obs_standard_names"].append(possible_inputs["targets"][ind])
                 stan_data["obs_airmasses"].append(possible_inputs["airmasses"][ind])
                 stan_data["obs_nights"].append(stan_data["n_night"])
@@ -336,7 +336,8 @@ def read_data():
     stan_data["lambs"] = concatenate((aux_info["blue_lambs"], aux_info["red_lambs"]))
     stan_data["n_lamb"] = len(stan_data["lambs"])
 
-    aux_info["standard_names"] = list(set(aux_info["obs_standard_names"]))
+    print aux_info["obs_standard_names"]
+    aux_info["standard_names"] = list(unique(list(aux_info["obs_standard_names"])))
     stan_data["n_standard"] = len(aux_info["standard_names"])
     stan_data["n_fundstandard"] = len(settings["fund_standard_list"])
 
@@ -354,6 +355,8 @@ def read_data():
         flux = read_file("../standards/" + fund_standard + settings["fund_standard_suffix"], [0, 1], stan_data["lambs"], norm =1.e15) # Absolute calibration of a star
         aux_info[fund_standard] = flux
         stan_data["obs_fundstandard"].append(flux)
+
+
 
     stan_data["fund_stand_inds"] = [aux_info["standard_names"].index(item) for item in settings["fund_standard_list"]]
     stan_data["obs_standards"] = [aux_info["standard_names"].index(item) for item in aux_info["obs_standard_names"]]
@@ -388,10 +391,7 @@ def read_data():
                                    )
         stan_data["obs_gray_errs"].append(0.02 + 0.01*(standard_name[:2] == "HR") + 0.01*(standard_name[:2] == "HD"))
 
-        if stan_data["obs_gray_errs"][-1] > 0.025:
-            stan_data["scaled_HAs"].append(str_to_HA(HA)/90.)
-        else:
-            stan_data["scaled_HAs"].append(0.0)
+        stan_data["scaled_HAs"].append(str_to_HA(HA)/90.)
 
 
         obs_count += 1

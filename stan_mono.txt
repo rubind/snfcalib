@@ -7,7 +7,7 @@ data {
 
     int <lower=1> n_fundstandard;
     int <lower=0> fund_stand_inds[n_fundstandard];
-    
+    int <lower=0> nonfund_stand_inds [n_standard - n_fundstandard];
 
     int <lower=0> obs_standards[n_obs];
     int <lower=0> obs_nights[n_obs];
@@ -21,27 +21,14 @@ data {
     real uncertainty_on_fundamental;
 
     vector [n_obs] scaled_HAs;
-    real student_t_nu;
+    vector [n_obs] JD_wrt_mid;
 }
 
+
 transformed data {
-    int nonfund_stand_inds [n_standard - n_fundstandard];
-    int fund_first;
 
-    fund_first <- 0;
-
-    for (i in 1:n_standard - n_fundstandard) {
-
-        for (j in 1:n_fundstandard) {
-            if (fund_stand_inds[j] == i+fund_first - 1) { // Correct because I'm indexing from 0
-                fund_first <- fund_first + 1;
-            }
-        }
-        nonfund_stand_inds[i] <- i+fund_first - 1;
-    }
-
-    print ("n_standard", n_standard)
-    print ("n_fundstandard", n_fundstandard)
+    print ("n_standard", n_standard);
+    print ("n_fundstandard", n_fundstandard);
     print ("nonfund_stand_inds ", nonfund_stand_inds);
     print ("fund_stand_inds ", fund_stand_inds);
 }
@@ -50,23 +37,35 @@ parameters {
 
     vector [n_standard - n_fundstandard] est_standards_par;
 
-
-    real <lower=1, upper = 10> est_nu;
-
     vector [n_night] est_calibs ;
+    //vector [n_night] d_calib_d_JD;
+    //real <lower = 0, upper = 0.15> sigma_d_calib_d_JD;
 
     vector [n_night] atm_k;
     real <lower = 0> atm_k_0;
     real <lower = 0> atm_k_sig;
     real <lower = 2> atm_k_nu;
 
-    vector [3] HA_pars;
+    vector [3] HA_pars_short;
+    vector [3] HA_pars_long;
+
+    real <lower = 0, upper = 0.2> out_frac_short;
+    real <lower	= 0, upper = 0.2> out_frac_long;
+
+    real <lower = -0.2, upper = 0.2> out_mean_short;
+    real <lower	= -0.2,	upper =	0.2> out_mean_long;
+
+    real <lower	= 0.00, upper = 0.06> sig_in_short;
+    real <lower	= 0.00, upper = 0.06> sig_in_long;
+
+    real <lower = sig_in_short, upper = 0.3> sig_out_short;
+    real <lower = sig_in_long, upper = 0.3> sig_out_long;
 }
 
 transformed parameters {
     real the_model[n_obs];
     vector [n_standard] est_standards;
-    
+    real HA_term;    
 
     //    int <lower=0> n_lamb_second;
     //    vector [n_standard] mean_first_order;
@@ -81,29 +80,48 @@ transformed parameters {
         est_standards[fund_stand_inds[i] + 1] <- obs_fundstandard[i];
     }
 
-
     
     for (i in 1:n_obs) {
-    
-        the_model[i] <- est_standards[obs_standards[i] + 1] + est_calibs[obs_nights[i] + 1] +
-			HA_pars[1]*scaled_HAs[i] + HA_pars[2]*scaled_HAs[i]^2 + HA_pars[3]*scaled_HAs[i]^3 + 
+    	if (obs_gray_errs[i] > 0.025) {
+            HA_term <- HA_pars_short[1]*scaled_HAs[i] + HA_pars_short[2]*scaled_HAs[i]^2 + HA_pars_short[3]*scaled_HAs[i]^3;
+        } else {
+	    HA_term <- HA_pars_long[1]*scaled_HAs[i] + HA_pars_long[2]*scaled_HAs[i]^2 + HA_pars_long[3]*scaled_HAs[i]^3;
+        }
+
+        the_model[i] <- est_standards[obs_standards[i] + 1] + est_calibs[obs_nights[i] + 1] + //JD_wrt_mid[i]*d_calib_d_JD[obs_nights[i] + 1] + 
+		     	HA_term + 
 		        obs_airmasses[i] * atm_k[obs_nights[i] + 1];
 
-    }
+        //print ("est s", est_standards[obs_standards[i] + 1], obs_standards[i]);
+      	//print ("est c", est_calibs[obs_nights[i] + 1]);
+        //print ("atm_k", atm_k[obs_nights[i] + 1]);
 
+    }
+    
 }
 
 model {
+
     for (i in 1:n_obs) {
-        obs_fluxes[i] ~ student_t(student_t_nu, the_model[i], sqrt(obs_errs[i]^2 + obs_gray_errs[i]^2));
+    	if (obs_errs[i] < 1) {
+            if (obs_gray_errs[i] > 0.025) {
+                increment_log_prob(log_sum_exp(  log(1 - out_frac_short) + normal_log(obs_fluxes[i], the_model[i], sqrt(obs_errs[i]^2 + sig_in_short^2)),
+	       				         log(out_frac_short) + normal_log(obs_fluxes[i], the_model[i] + out_mean_short, sqrt(obs_errs[i]^2 + sig_out_short^2))   ));
+                //obs_fluxes[i] ~ student_t(nu_by_obs[i], the_model[i], sqrt(obs_errs[i]^2 + sig_by_obs[i]^2));
+            } else {
+      	        increment_log_prob(log_sum_exp(  log(1 - out_frac_long) + normal_log(obs_fluxes[i], the_model[i], sqrt(obs_errs[i]^2 + sig_in_long^2)),
+              	    			         log(out_frac_long) + normal_log(obs_fluxes[i], the_model[i] + out_mean_long, sqrt(obs_errs[i]^2 + sig_out_long^2))   ));
+	    }
+        }
     }
 
     //atm_k ~ student_t(atm_k_nu, atm_k_0, atm_k_sig);
     atm_k ~ normal(atm_k_0, atm_k_sig);
     
 
-    HA_pars ~ normal(0, 0.2);
+    HA_pars_short ~ normal(0, 0.2);
+    HA_pars_long ~ normal(0, 0.2);
 
-    est_nu ~ normal(10, 10);
     atm_k_nu ~ normal(10, 10);
+    //d_calib_d_JD ~ normal(0, sigma_d_calib_d_JD);
 }

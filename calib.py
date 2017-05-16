@@ -11,6 +11,7 @@ import time
 import calib_functions
 from os import getcwd
 import cPickle as pickle
+from DavidsNM import save_img
 
 def get_stan_code(all_not_gray):
     
@@ -113,12 +114,15 @@ transformed parameters {
     vector [n_lamb] the_second_model;
     vector [n_lamb] est_standards [n_standard];
     vector [n_standard] est_standards_gray;
+    real loglike;
     
 
     //    int <lower=0> n_lamb_second;
     //    vector [n_standard] mean_first_order;
     //	  vector <lower = -0.1, upper = 5> [n_lamb_second] sec_order_frac;
     //    vector [n_lamb] the_second_model;
+
+    loglike <- 0;
 
     for (i in 1:n_standard - n_fundstandard) {
         est_standards[nonfund_stand_inds[i] + 1] <- est_standards_par[i];
@@ -146,16 +150,21 @@ transformed parameters {
         the_model[i] <- (est_standards[obs_standards[i] + 1] + the_second_model) .* exp(-0.4*log(10.)*(
                         est_standards_gray[obs_standards[i] + 1] + est_calibs_gray[obs_nights[i] + 1] + 
  		        est_grays[i] + HA_pars[1]*scaled_HAs[i] + HA_pars[2]*scaled_HAs[i]^2 + HA_pars[3]*scaled_HAs[i]^3 + 
-		        h2o_template .* exp(log(est_h2o[obs_nights[i] + 1] * obs_airmasses[i]) * h2o_power) +
+		        h2o_template .* exp(log(est_h2o[obs_nights[i] + 1] * obs_airmasses[i]) * h2o_power) + 
 		        o2_template .* exp(log(obs_airmasses[i]*est_o2[obs_nights[i] + 1]) * o2_power) +
-`		        o3_template * obs_airmasses[i] * est_o3[obs_nights[i] + 1] + 
+		        o3_template * obs_airmasses[i] * est_o3[obs_nights[i] + 1] + 
 		        rayleigh_template * obs_airmasses[i] * est_ray +
 		        est_tau4000[obs_nights[i] + 1]* obs_airmasses[i] *exp(est_p[obs_nights[i] + 1]*log(lambs/4000.))
 		        //Strange parameterization is for vectorization. Exp is vectorized.
-		        ) .* (calib_coeff_matrix * est_calibs[obs_nights[i] + 1]);
+		        )) .* (calib_coeff_matrix * est_calibs[obs_nights[i] + 1]);
 
     }
 
+    
+    loglike <- loglike + normal_log(est_grays, 0, obs_gray_errs);
+    for (i in 1:n_obs) {
+        loglike <- loglike + normal_log(obs_fluxes[i], the_model[i], obs_gray_errs[i]);
+    }
 }
 
 model {
@@ -163,14 +172,8 @@ model {
         obs_fluxes[i] ~ normal(the_model[i], obs_errs[i]);
     }
 
-    if (robust_gray == 1) {
-        for (i in 1:n_obs) {
-           0 ~ student_t(est_nu, est_grays[i], obs_gray_errs[i]);
-	}
-    } else {
-        for (i in 1:n_obs) {
-           0 ~ normal(est_grays[i], obs_gray_errs[i]); 
-        }
+    for (i in 1:n_obs) {
+        0 ~ normal(est_grays[i], obs_gray_errs[i]); 
     }
 
 
@@ -182,6 +185,7 @@ model {
     HA_pars ~ normal(0, 0.2);
     est_nu ~ normal(7, 3);
 }
+
 """
     return stan_code
 
@@ -326,13 +330,19 @@ else:
         stan_data["est_standards_par_gray"] = zeros(stan_data["n_standard"] - stan_data["n_fundstandard"], dtype=float64)
         stan_data["est_calibs_gray"] = zeros(stan_data["n_night"], dtype=float64)
 
+        print "Running full fit..."
         fit = m.optimizing(data=stan_data,
                            #sample_file = getcwd() + "/calib_samples.dat",
-                           init = init, verbose = True, iter = 2000, algorithm = "LBFGS")    
+                           init = init, verbose = True, iter = 200, algorithm = "LBFGS")
+
+        save_img(fit["the_model"], "the_model_%03iA.fits" % iter_count)
+        print "lp", fit["loglike"]
 
         init = deepcopy(fit)
 
         m = pystan.StanModel(model_code = get_stan_code(all_not_gray = 0))
+
+
         
         stan_data["est_standards_par"] = deepcopy(fit["est_standards_par"])
         stan_data["sec_order_frac"] = deepcopy(fit["sec_order_frac"])
@@ -340,21 +350,30 @@ else:
         init["est_standards_par_gray"] = zeros(stan_data["n_standard"] - stan_data["n_fundstandard"], dtype=float64)
         init["est_calibs_gray"] = zeros(stan_data["n_night"], dtype=float64)
         
-        
+
+        print "Running gray fit..."
         fit = m.optimizing(data=stan_data,
                            #sample_file = getcwd() + "/calib_samples.dat",             
-                           init = init, verbose = True, iter = 2000, algorithm = "LBFGS")
+                           init = init, verbose = True, iter = 0, algorithm = "LBFGS")
+        save_img(fit["the_model"], "the_model_%03iB.fits" % iter_count)
+
+        print "lp", fit["loglike"]
         
         for i in range(stan_data["n_night"]):
-            print "Night", i, "rescaling by", 10**(-0.4*fit["est_calibs_gray"][i])
+            print "Night", i, "rescaling by", 10**(-0.4*fit["est_calibs_gray"][i]), fit["est_calibs_gray"][i]
             stan_data["est_calibs"][i] = stan_data["est_calibs"][i]*10**(-0.4*fit["est_calibs_gray"][i])
         fit["est_calibs"] = deepcopy(stan_data["est_calibs"])
 
         for i in range(stan_data["n_standard"] - stan_data["n_fundstandard"]):
+            print "Standard ", i, 10**(-0.4*fit["est_standards_par_gray"][i]), fit["est_standards_par_gray"][i]
             stan_data["est_standards_par"][i] = stan_data["est_standards_par"][i]*10**(-0.4*fit["est_standards_par_gray"][i])
         fit["est_standards_par"] = deepcopy(stan_data["est_standards_par"])
+
         fit["sec_order_frac"] = deepcopy(stan_data["sec_order_frac"])
 
+        fit["est_calibs_gray"] = zeros(stan_data["n_night"], dtype=float64)
+        fit["est_standards_par_gray"] = zeros(stan_data["n_standard"] - stan_data["n_fundstandard"], dtype=float64)
+        
         
         init = deepcopy(fit)
 
