@@ -49,8 +49,20 @@ if 1:
     
     stan_data["obs_errs"][inds] = 100
     stan_data["obs_fluxes"][inds] = 0
-    
-    
+
+    ES_XC = array(aux_info["ES_XC_B"], dtype=float64)
+    ES_YC = array(aux_info["ES_YC_B"], dtype=float64)
+
+    missing_inds = where(isnan(ES_XC) | isnan(ES_YC))
+    ES_XC[missing_inds] = 0
+    ES_YC[missing_inds] = 0
+
+
+
+    stan_data["ES_XC"] = ES_XC # _B has somewhat more of a correlation than R
+    stan_data["ES_YC"] = ES_YC
+
+   
     stan_data["obs_fundstandard"] = -2.5*log10(stan_data["obs_fundstandard"])
 
     nonfund_stand_inds = []

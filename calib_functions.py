@@ -170,7 +170,7 @@ def select_nights_and_files(settings):
             # If red file found, load target from that
             f = pyfits.open(possible_inputs["red_files"][i])
             possible_inputs["targets"].append(f[0].header["OBJECT"])
-            possible_inputs["airmasses"].append(f[0].header["AIRMASS"])
+            possible_inputs["airmasses"].append(f[0].header["ES_AIRM"])
 
             for key in header_keys:
                 if key[-2:] != "_B" and key[-2:] != "_R":
@@ -179,7 +179,7 @@ def select_nights_and_files(settings):
         else:
             f = pyfits.open(possible_inputs["blue_files"][i])
             possible_inputs["targets"].append(f[0].header["OBJECT"])
-            possible_inputs["airmasses"].append(f[0].header["AIRMASS"])
+            possible_inputs["airmasses"].append(f[0].header["ES_AIRM"])
 
             for key in header_keys:
                 if key[-2:] != "_B" and key[-2:] != "_R":

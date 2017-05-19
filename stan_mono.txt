@@ -22,6 +22,13 @@ data {
 
     vector [n_obs] scaled_HAs;
     vector [n_obs] JD_wrt_mid;
+
+    vector [n_obs] ES_XC;
+    vector [n_obs] ES_YC;
+
+    int uncertainty_model; // 1 -> Student's t, 2 -> Mixture-Model, 3 -> Laplacian
+    int fit_for_flat; // 1-> yes
+    int fit_for_night_slope; // 1 -> yes
 }
 
 
@@ -31,27 +38,30 @@ transformed data {
     print ("n_fundstandard", n_fundstandard);
     print ("nonfund_stand_inds ", nonfund_stand_inds);
     print ("fund_stand_inds ", fund_stand_inds);
+
+    print ("uncertainty_model ", uncertainty_model);
+    print ("fit_for_flat ", fit_for_flat);
+    print ("fit_for_night_slope ", fit_for_night_slope);
 }
 
 parameters {
 
     vector [n_standard - n_fundstandard] est_standards_par;
 
-    vector [n_night] est_calibs ;
-    //vector [n_night] d_calib_d_JD;
-    //real <lower = 0, upper = 0.15> sigma_d_calib_d_JD;
+    vector [n_night] est_calibs;
+    vector [n_night] d_calib_d_JD;
+    real <lower = 0, upper = 0.15> sigma_d_calib_d_JD;
 
     vector [n_night] atm_k;
     real <lower = 0> atm_k_0;
     real <lower = 0> atm_k_sig;
-    real <lower = 2> atm_k_nu;
 
     vector [3] HA_pars_short;
-    vector [3] HA_pars_long;
 
     real <lower = 0, upper = 0.2> out_frac_short;
     real <lower	= 0, upper = 0.2> out_frac_long;
 
+    real in_mean_short;
     real <lower = -0.2, upper = 0.2> out_mean_short;
     real <lower	= -0.2,	upper =	0.2> out_mean_long;
 
@@ -60,12 +70,25 @@ parameters {
 
     real <lower = sig_in_short, upper = 0.3> sig_out_short;
     real <lower = sig_in_long, upper = 0.3> sig_out_long;
+
+    real <lower = 0.01, upper = 0.1> sig_short; // For Student's t or Laplacian
+    real <lower	= 0.01,	upper = 0.1> sig_long; // For Student's t or Laplacian
+
+    real <lower = 2, upper = 30> nu_short;
+    real <lower	= 2, upper = 30> nu_long;
+
+    vector [3] XC_pars_short;
+    vector [3] XC_pars_long;
+
+    vector [3] YC_pars_short;
+    vector [3] YC_pars_long;
 }
 
 transformed parameters {
     real the_model[n_obs];
     vector [n_standard] est_standards;
     real HA_term;    
+    real flat_term;
 
     //    int <lower=0> n_lamb_second;
     //    vector [n_standard] mean_first_order;
@@ -84,12 +107,15 @@ transformed parameters {
     for (i in 1:n_obs) {
     	if (obs_gray_errs[i] > 0.025) {
             HA_term <- HA_pars_short[1]*scaled_HAs[i] + HA_pars_short[2]*scaled_HAs[i]^2 + HA_pars_short[3]*scaled_HAs[i]^3;
+            flat_term <- XC_pars_short[1]*ES_XC[i] + XC_pars_short[2]*ES_XC[i]^2 + XC_pars_short[3]*ES_XC[i]^3 + YC_pars_short[1]*ES_YC[i] + YC_pars_short[2]*ES_YC[i]^2 + YC_pars_short[3]*ES_YC[i]^3;
         } else {
-	    HA_term <- HA_pars_long[1]*scaled_HAs[i] + HA_pars_long[2]*scaled_HAs[i]^2 + HA_pars_long[3]*scaled_HAs[i]^3;
+	    HA_term <- 0; //HA_pars_long[1]*scaled_HAs[i] + HA_pars_long[2]*scaled_HAs[i]^2 + HA_pars_long[3]*scaled_HAs[i]^3;
+            flat_term <- XC_pars_long[1]*ES_XC[i] + XC_pars_long[2]*ES_XC[i]^2 + XC_pars_long[3]*ES_XC[i]^3 + YC_pars_long[1]*ES_YC[i] + YC_pars_long[2]*ES_YC[i]^2 + YC_pars_long[3]*ES_YC[i]^3;
         }
+        
 
         the_model[i] <- est_standards[obs_standards[i] + 1] + est_calibs[obs_nights[i] + 1] + //JD_wrt_mid[i]*d_calib_d_JD[obs_nights[i] + 1] + 
-		     	HA_term + 
+		     	HA_term + flat_term + 
 		        obs_airmasses[i] * atm_k[obs_nights[i] + 1];
 
         //print ("est s", est_standards[obs_standards[i] + 1], obs_standards[i]);
@@ -105,12 +131,20 @@ model {
     for (i in 1:n_obs) {
     	if (obs_errs[i] < 1) {
             if (obs_gray_errs[i] > 0.025) {
-                increment_log_prob(log_sum_exp(  log(1 - out_frac_short) + normal_log(obs_fluxes[i], the_model[i], sqrt(obs_errs[i]^2 + sig_in_short^2)),
-	       				         log(out_frac_short) + normal_log(obs_fluxes[i], the_model[i] + out_mean_short, sqrt(obs_errs[i]^2 + sig_out_short^2))   ));
-                //obs_fluxes[i] ~ student_t(nu_by_obs[i], the_model[i], sqrt(obs_errs[i]^2 + sig_by_obs[i]^2));
+                if (uncertainty_model == 1) {
+		    obs_fluxes[i] ~ student_t(nu_short, the_model[i], sig_short);
+                }
+                if (uncertainty_model == 2) {
+                    increment_log_prob(log_sum_exp(  log(1 - out_frac_short) + normal_log(obs_fluxes[i], the_model[i], sqrt(obs_errs[i]^2 + sig_in_short^2)),
+	       	 			             log(out_frac_short) + normal_log(obs_fluxes[i], the_model[i] + out_mean_short, sqrt(obs_errs[i]^2 + sig_out_short^2))   ));
+                }
+		if (uncertainty_model == 3) {
+		   obs_fluxes[i] ~ double_exponential(the_model[i], sig_short);
+                }
+
             } else {
-      	        increment_log_prob(log_sum_exp(  log(1 - out_frac_long) + normal_log(obs_fluxes[i], the_model[i], sqrt(obs_errs[i]^2 + sig_in_long^2)),
-              	    			         log(out_frac_long) + normal_log(obs_fluxes[i], the_model[i] + out_mean_long, sqrt(obs_errs[i]^2 + sig_out_long^2))   ));
+
+
 	    }
         }
     }
@@ -121,6 +155,12 @@ model {
 
     HA_pars_short ~ normal(0, 0.2);
     HA_pars_long ~ normal(0, 0.2);
+
+    XC_pars_short ~ normal(0, 0.2);
+    YC_pars_short ~ normal(0, 0.2);
+
+    XC_pars_long ~ normal(0, 0.2);
+    YC_pars_long ~ normal(0, 0.2);
 
     atm_k_nu ~ normal(10, 10);
     //d_calib_d_JD ~ normal(0, sigma_d_calib_d_JD);
