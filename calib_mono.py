@@ -13,10 +13,27 @@ import cPickle as pickle
 from DavidsNM import save_img
 import commands
 import sys
+import argparse
+
 
 def NMAD(vals):
     return 1.426*median(abs(array(vals) - median(vals)))
     
+
+
+parser = argparse.ArgumentParser()
+
+parser.add_argument("--ind", help="Wavelength Index", type=int)
+parser.add_argument("--uncmod", help="Uncertainty Model: 1=Student's t, 2=Mixture Model, 3=Laplacian", type=int, default = 1)
+parser.add_argument("--fitflat", help="Fit for Flat-Field", type=int, default = 0)
+parser.add_argument("--fitnight", help="Fit for Night Slope", type=int, default = 0)
+
+opts = parser.parse_args()
+
+print "opts:"
+print opts
+
+ind = opts.ind
 
 commands.getoutput("mkdir standards_txt")
 commands.getoutput("mkdir pickle_files")
@@ -24,7 +41,7 @@ commands.getoutput("mkdir pickle_files")
 
 
 #winds = arange(0, orig_stan_data["n_lamb"])#, 20)
-ind = int(sys.argv[1])
+
 
 wvals = []
 standard_measures = {}
@@ -36,7 +53,9 @@ for key in aux_info["standard_names"]:
 
 if 1:
     stan_data = deepcopy(orig_stan_data)
-    stan_data["student_t_nu"] = settings["student_t_nu"][0]
+    stan_data["uncertainty_model"] = opts.uncmod
+    stan_data["fit_for_flat"] = opts.fitflat
+    stan_data["fit_for_night_slope"] = opts.fitnight
 
     for key in ["obs_fluxes", "obs_errs", "obs_fundstandard"]:
         stan_data[key] = array(stan_data[key])[:,ind]
