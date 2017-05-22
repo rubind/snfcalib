@@ -149,7 +149,7 @@ def select_nights_and_files(settings):
     print "Reading targets from fits files..."
     possible_inputs["targets"] = []
     possible_inputs["airmasses"] = []
-    header_keys = ["ALTITUDE", "AZIMUTH", "JD", "HA",
+    header_keys = ["ALTITUDE", "AZIMUTH", "JD", "HA", "EXPTIME",
                    "ES_CHI2_B", "ES_CHI2_R", "ES_PARAN_B", "ES_PARAN_R",
                    "ES_XC_B", "ES_XC_R", "ES_YC_B", "ES_YC_R",
                    "ES_XY_B", "ES_XY_R", "ES_E0_B", "ES_E0_R",

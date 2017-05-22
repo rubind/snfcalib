@@ -57,13 +57,17 @@ if 1:
     stan_data["fit_for_flat"] = opts.fitflat
     stan_data["fit_for_night_slope"] = opts.fitnight
 
+    stan_data["obs_exptime_cat"] = [int(exptime > 22) for exptime in aux_info["EXPTIME"]]
+    stan_data["obs_exptime"] = array(aux_info["EXPTIME"]) - 20.
+    stan_data["n_exptime_cat"] = 2
+
     for key in ["obs_fluxes", "obs_errs", "obs_fundstandard"]:
         stan_data[key] = array(stan_data[key])[:,ind]
 
 
 
     stan_data["obs_errs"] = 2.5/log(10.) * stan_data["obs_errs"]/stan_data["obs_fluxes"]
-    inds = where(isnan(stan_data["obs_errs"]) + isinf(stan_data["obs_errs"]))
+    inds = where(isnan(stan_data["obs_errs"]) + isinf(stan_data["obs_errs"]) + (stan_data["obs_exptime"] < 0.2))
     stan_data["obs_fluxes"] = -2.5*log10(stan_data["obs_fluxes"])
     
     stan_data["obs_errs"][inds] = 100

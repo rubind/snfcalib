@@ -3,7 +3,7 @@ data {
     int <lower=1> n_night;
     int <lower=1> n_standard;
     int <lower=1> n_calibcoeff;
-    int <lower=1> n_exptime;
+    int <lower=1> n_exptime_cat;
 
     int <lower=1> n_fundstandard;
     int <lower=0> fund_stand_inds[n_fundstandard];
@@ -11,8 +11,8 @@ data {
 
     int <lower=0> obs_standards[n_obs];
     int <lower=0> obs_nights[n_obs];
-    int <lower=0> obs_exptime[n_obs]; // e.g., 0 -> 1s, 1 -> 150s, ...
-    vector exptimes[n_exptime]; // e.g., [1, 150, ...] Doesn't include nominal shutter!
+    int <lower=0> obs_exptime_cat[n_obs]; // e.g., 0 -> 1s, 1 -> 150s, ...
+    vector [n_obs] obs_exptime; // e.g., [1, 150, ...]
     real <lower=0> obs_airmasses[n_obs];
 
     real obs_fluxes[n_obs];
@@ -59,17 +59,17 @@ parameters {
 
     vector [4] shutter_time; // 3rd-order polynomial in HA; term at HA=0 is degenerate with relative long/short uncertainty distribution centroid, so don't also need to include that centroid
 
-    vector <lower = 0, upper = 0.2> [n_exptime] out_frac;
-    vector <lower = -0.2, upper = 0.2> [n_exptime] out_mean;
+    vector <lower = 0, upper = 0.2> [n_exptime_cat] out_frac;
+    vector <lower = -0.2, upper = 0.2> [n_exptime_cat] out_mean;
 
-    vector <lower = 0.00, upper = 0.06> [n_exptime] sig_in;
-    vector <lower = 0.03, upper = 0.3> [n_exptime] sig_out;
+    vector <lower = 0.00, upper = 0.06> [n_exptime_cat] sig_in;
+    vector <lower = 0.03, upper = 0.3> [n_exptime_cat] sig_out;
 
-    vector <lower = 0.01, upper = 0.1> [n_exptime] err_sig; // For Student's t or Laplacian
-    vector <lower = 2, upper = 30> [n_exptime] err_nu; // For Student's t
+    vector <lower = 0.01, upper = 0.1> [n_exptime_cat] err_sig; // For Student's t or Laplacian
+    vector <lower = 2, upper = 30> [n_exptime_cat] err_nu; // For Student's t
 
-    vector [3] XC_pars [n_exptime];
-    vector [3] YC_pars [n_exptime];
+    vector [3] XC_pars [n_exptime_cat];
+    vector [3] YC_pars [n_exptime_cat];
 }
 
 transformed parameters {
@@ -90,20 +90,20 @@ transformed parameters {
     
     for (i in 1:n_obs) {
         if (fit_for_flat == 1) {
-            flat_term <- XC_pars[obs_exptime[i] + 1][1]*ES_XC[i] + XC_pars[obs_exptime[i] + 1][2]*ES_XC[i]^2 + XC_pars[obs_exptime[i] + 1][3]*ES_XC[i]^3 +
-                         YC_pars[obs_exptime[i] + 1][1]*ES_YC[i] + YC_pars[obs_exptime[i] + 1][2]*ES_YC[i]^2 + YC_pars[obs_exptime[i] + 1][3]*ES_YC[i]^3;
+            flat_term <- XC_pars[obs_exptime_cat[i] + 1][1]*ES_XC[i] + XC_pars[obs_exptime_cat[i] + 1][2]*ES_XC[i]^2 + XC_pars[obs_exptime_cat[i] + 1][3]*ES_XC[i]^3 +
+                         YC_pars[obs_exptime_cat[i] + 1][1]*ES_YC[i] + YC_pars[obs_exptime_cat[i] + 1][2]*ES_YC[i]^2 + YC_pars[obs_exptime_cat[i] + 1][3]*ES_YC[i]^3;
         } else {
             flat_term <- 0;
         }
 
-	if (fit_for_night_slope == 1){
-            JD_term <- JD_wrt_mid[i]*d_calib_d_JD;
+	if (fit_for_night_slope == 1) {
+            JD_term <- JD_wrt_mid[i]*d_calib_d_JD[obs_nights[i] + 1];
         } else {
             JD_term <- 0;
         }
 
 
-	HA_term <- 1.08574*(shutter_time[1] + shutter_time[2] + shutter_time[3] + shutter_time[4])/(exptimes[obs_exptime[i] + 1] + 0.02);
+	HA_term <- 1.08574*(shutter_time[1] + shutter_time[2] + shutter_time[3] + shutter_time[4])/obs_exptime[i];
 
         the_model[i] <- est_standards[obs_standards[i] + 1] + est_calibs[obs_nights[i] + 1] +
 		     	HA_term + flat_term + JD_term + 
@@ -123,14 +123,14 @@ model {
     	if (obs_errs[i] < 1) {
 
             if (uncertainty_model == 1) {
-	    	obs_fluxes[i] ~ student_t(err_nu[obs_exptime[i] + 1], the_model[i], err_sig[obs_exptime[i] + 1]);
+	    	obs_fluxes[i] ~ student_t(err_nu[obs_exptime_cat[i] + 1], the_model[i], err_sig[obs_exptime_cat[i] + 1]);
             }
             if (uncertainty_model == 2) {
-                increment_log_prob(log_sum_exp(  log(1 - out_frac[obs_exptime[i] + 1]) + normal_log(obs_fluxes[i], the_model[i], sqrt(obs_errs[i]^2 + sig_in[obs_exptime[i] + 1]^2)),
-	       	 			         log(out_frac[obs_exptime[i] + 1]) + normal_log(obs_fluxes[i], the_model[i] + out_mean[obs_exptime[i] + 1], sqrt(obs_errs[i]^2 + sig_out[obs_exptime[i] + 1]^2))   ));
+                increment_log_prob(log_sum_exp(  log(1 - out_frac[obs_exptime_cat[i] + 1]) + normal_log(obs_fluxes[i], the_model[i], sqrt(obs_errs[i]^2 + sig_in[obs_exptime_cat[i] + 1]^2)),
+	       	 			         log(out_frac[obs_exptime_cat[i] + 1]) + normal_log(obs_fluxes[i], the_model[i] + out_mean[obs_exptime_cat[i] + 1], sqrt(obs_errs[i]^2 + sig_out[obs_exptime_cat[i] + 1]^2))   ));
             }
   	    if (uncertainty_model == 3) {
-	        obs_fluxes[i] ~ double_exponential(the_model[i], err_sig[obs_exptime[i] + 1]);
+	        obs_fluxes[i] ~ double_exponential(the_model[i], err_sig[obs_exptime_cat[i] + 1]);
             }
 
         }
@@ -142,12 +142,10 @@ model {
     atm_k_0 ~ normal(-1, 1);
     atm_k_sig ~ normal(-1, 1);
 
-    XC_pars ~ normal(0, 0.1);
-    YC_pars ~ normal(0, 0.1);
 
-    if (fit_for_flat == 0) {
-        XC_pars ~ normal(0, 1);
-        YC_pars ~ normal(0, 1);
+    for (i in 1:n_exptime_cat) {
+        XC_pars[i] ~ normal(0, 0.1);
+        YC_pars[i] ~ normal(0, 0.1);
     }
     if (fit_for_night_slope == 0) {
         d_calib_d_JD ~ normal(0, 1);
