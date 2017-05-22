@@ -103,7 +103,7 @@ transformed parameters {
         }
 
 
-	HA_term <- 1.08574*(shutter_time[1] + shutter_time[2] + shutter_time[3] + shutter_time[4])/obs_exptime[i];
+	HA_term <- 1.08574*(shutter_time[1] + shutter_time[2]*scaled_HAs[i] + shutter_time[3]*scaled_HAs[i]^2 + shutter_time[4]*scaled_HAs[i]^3)/obs_exptime[i];
 
         the_model[i] <- est_standards[obs_standards[i] + 1] + est_calibs[obs_nights[i] + 1] +
 		     	HA_term + flat_term + JD_term + 
@@ -141,6 +141,8 @@ model {
 
     atm_k_0 ~ normal(-1, 1);
     atm_k_sig ~ normal(-1, 1);
+
+    shutter_time ~ normal(0, 0.1);
 
 
     for (i in 1:n_exptime_cat) {
