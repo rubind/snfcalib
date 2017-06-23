@@ -14,12 +14,66 @@ from DavidsNM import save_img
 import commands
 import sys
 import argparse
+from scipy.interpolate import interp1d
 
 
 def NMAD(vals):
     return 1.426*median(abs(array(vals) - median(vals)))
     
 
+def get_seeing_basis():
+    seeing_nodes = [0.5, 0.8, 1.0, 1.5, 2.0] # SEEING_R
+    
+    ifns = []
+    for i in range(len(seeing_nodes)):
+        if i != 2:
+            ytmp = zeros(len(seeing_nodes), dtype=float64)
+            ytmp[i] = 1
+            
+            ifns.append(interp1d(seeing_nodes, ytmp, kind = 'quadratic', fill_value = 0, bounds_error = False))
+            plot_x = linspace(seeing_nodes[0], seeing_nodes[-1], 100)
+            plt.plot(plot_x, ifns[-1](plot_x))
+    plt.savefig("seeing_basis.pdf")
+    plt.close()
+
+    return ifns
+
+
+def get_XY_basis():
+    XY_nodes = [-0.3, -0.15, 0, 0.15, 0.3] # ES_XY_B
+
+    ifns = []
+    for i in range(len(XY_nodes)):
+        if i != 2:
+            ytmp = zeros(len(XY_nodes),dtype=float64)
+            ytmp[i] = 1
+            
+            ifns.append(interp1d(XY_nodes, ytmp,kind = 'quadratic', fill_value = 0, bounds_error =False))
+            plot_x = linspace(XY_nodes[0], XY_nodes[-1], 100)
+            plt.plot(plot_x, ifns[-1](plot_x))
+    plt.savefig("XY_basis.pdf")
+    plt.close()
+
+    return ifns
+
+
+def get_SFLUX_basis():
+    SFLUX_nodes = [-300000, 0, 300000, 800000] # SFLUX_B
+    ifns = []
+    for i in range(len(SFLUX_nodes)):
+        if i != 1:
+            ytmp = zeros(len(SFLUX_nodes),dtype=float64)
+            ytmp[i] = 1
+
+            ifns.append(interp1d(SFLUX_nodes, ytmp,kind = 'quadratic', fill_value = 0, bounds_error =False))
+            plot_x = linspace(SFLUX_nodes[0], SFLUX_nodes[-1], 100)
+            plt.plot(plot_x, ifns[-1](plot_x))
+    plt.savefig("SFLUX_basis.pdf")
+    plt.close()
+
+    return ifns
+
+            
 
 parser = argparse.ArgumentParser()
 
@@ -27,6 +81,10 @@ parser.add_argument("--ind", help="Wavelength Index", type=int)
 parser.add_argument("--uncmod", help="Uncertainty Model: 1=Student's t, 2=Mixture Model, 3=Laplacian", type=int, default = 1)
 parser.add_argument("--fitflat", help="Fit for Flat-Field", type=int, default = 0)
 parser.add_argument("--fitnight", help="Fit for Night Slope", type=int, default = 0)
+parser.add_argument("--fitxy", help="Fit for XY", type=int, default = 0)
+parser.add_argument("--fitseeing", help="Fit for Seeing", type=int, default = 0)
+parser.add_argument("--fitsflux", help="Fit for SfLUX", type=int, default = 0)
+parser.add_argument("--stan", help="Stan File Location, NOTE: Bypasses other flags!", type=str, default = None)
 
 opts = parser.parse_args()
 
@@ -41,6 +99,10 @@ commands.getoutput("mkdir pickle_files")
 
 
 #winds = arange(0, orig_stan_data["n_lamb"])#, 20)
+
+seeing_R_basis = get_seeing_basis()
+XY_B_basis = get_XY_basis()
+SFLUX_B_basis = get_SFLUX_basis()
 
 
 wvals = []
@@ -57,19 +119,31 @@ if 1:
     stan_data["fit_for_flat"] = opts.fitflat
     stan_data["fit_for_night_slope"] = opts.fitnight
 
-    stan_data["obs_exptime_cat"] = [int(exptime > 22) for exptime in aux_info["EXPTIME"]]
-    stan_data["obs_exptime"] = array(aux_info["EXPTIME"]) - 20.
+    stan_data["obs_exptime_cat"] = [int(exptime > 2) for exptime in aux_info["EXPTPIPE"]]
+
+    stan_data["obs_exptime"] = array(aux_info["EXPTPIPE"])
     stan_data["n_exptime_cat"] = 2
+
+    stan_data["fit_for_seeing"] = opts.fitseeing
+    stan_data["fit_for_XY"] = opts.fitxy
+    stan_data["fit_for_SFLUX"] = opts.fitsflux
 
     for key in ["obs_fluxes", "obs_errs", "obs_fundstandard"]:
         stan_data[key] = array(stan_data[key])[:,ind]
 
 
+    print stan_data["obs_fluxes"].shape
+    low_SN_inds = where((stan_data["obs_fluxes"] < stan_data["obs_errs"]*19.)*(stan_data["obs_fluxes"] != 0))
+    if len(low_SN_inds[0]) > 0:
+        print "Low S/N found! "
+        print low_SN_inds
+        print stan_data["obs_fluxes"][low_SN_inds]/stan_data["obs_errs"][low_SN_inds]
+        assert 0
 
     stan_data["obs_errs"] = 2.5/log(10.) * stan_data["obs_errs"]/stan_data["obs_fluxes"]
     inds = where(isnan(stan_data["obs_errs"]) + isinf(stan_data["obs_errs"]) + (stan_data["obs_exptime"] < 0.2))
     stan_data["obs_fluxes"] = -2.5*log10(stan_data["obs_fluxes"])
-    
+
     stan_data["obs_errs"][inds] = 100
     stan_data["obs_fluxes"][inds] = 0
 
@@ -80,12 +154,40 @@ if 1:
     ES_XC[missing_inds] = 0
     ES_YC[missing_inds] = 0
 
-
+    
 
     stan_data["ES_XC"] = ES_XC # _B has somewhat more of a correlation than R
     stan_data["ES_YC"] = ES_YC
 
-   
+    
+    scaled_seeing = []
+    scaled_XY = []
+    scaled_SFLUX = []
+    for i in range(len(aux_info["ES_XY_B"])):
+        tmp = [item(aux_info["SEEING_R"][i]) for item in seeing_R_basis]
+        for j in range(len(tmp)):
+            if isnan(tmp[j]):
+                tmp[j] = 0
+        scaled_seeing.append(tmp)
+
+        tmp = [item(aux_info["ES_XY_B"][i]) for item in XY_B_basis]
+        for j in range(len(tmp)):
+            if isnan(tmp[j]):
+                tmp[j] = 0
+        scaled_XY.append(tmp)
+
+        tmp = [item(aux_info["ES_SFLUX_B"][i]) for item in SFLUX_B_basis]
+        for j in range(len(tmp)):
+            if isnan(tmp[j]):
+                tmp[j] = 0
+        scaled_SFLUX.append(tmp)
+
+
+    stan_data["scaled_seeing"] = scaled_seeing
+    stan_data["scaled_XY"] = scaled_XY
+    stan_data["scaled_SFLUX"] = scaled_SFLUX
+
+
     stan_data["obs_fundstandard"] = -2.5*log10(stan_data["obs_fundstandard"])
 
     nonfund_stand_inds = []
@@ -108,7 +210,12 @@ if 1:
     stan_data["JD_wrt_mid"] = JD_wrt_mid
     print "JD_wrt_mid", JD_wrt_mid
 
-    fit = pystan.stan(file="../stan_mono.txt", data=stan_data,
+    if opts.stan == None:
+        stanfl = "../stan_mono.txt"
+    else:
+        stanfl = opts.stan
+
+    fit = pystan.stan(file=stanfl, data=stan_data,
                       iter=2000, chains=4, n_jobs = 8,# sample_file = getcwd() + "/calib_samples.dat",
                   refresh = 10)
 

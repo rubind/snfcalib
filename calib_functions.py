@@ -58,7 +58,7 @@ def read_file(the_file, columns_or_keys, wavelengths, norm=1):
     return interpfn(wavelengths)
 
 
-def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb):
+def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings):
     
     fluxes = zeros([nlamb], dtype=float64)
     weights = zeros([nlamb], dtype=float64)
@@ -66,22 +66,33 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb):
     if the_file2 != None:
         f = pyfits.open(the_file2)
 
-        if SNIFS_in_counts:
-            fluxes[-len(f[0].data):] = f[0].data/f[0].header["EFFTIME"]
-            weights[-len(f[0].data):] = f[0].header["EFFTIME"]**2. / f[1].data
+        if settings["fix_XY"]:
+            the_scale =sqrt(f[0].header["ES_E0"]/(f[0].header["ES_E0"] - f[0].header["ES_XY"]**2.))
         else:
-            fluxes[-len(f[0].data):] = f[0].data
-            weights[-len(f[0].data):] = 1. / f[1].data
+            the_scale = 1.
+
+        if SNIFS_in_counts:
+            fluxes[-len(f[0].data):] = (f[0].data*the_scale)/f[0].header["EXPTPIPE"]
+            weights[-len(f[0].data):] = f[0].header["EXPTPIPE"]**2. / (f[1].data*the_scale**2.)
+        else:
+            fluxes[-len(f[0].data):] = f[0].data*the_scale
+            weights[-len(f[0].data):] = 1. / (f[1].data*the_scale**2.)
         f.close()
 
     if the_file4 != None:
         f = pyfits.open(the_file4)
-        if SNIFS_in_counts:    
-            fluxes[:len(f[0].data)] = f[0].data/f[0].header["EFFTIME"]
-            weights[:len(f[0].data)] = f[0].header["EFFTIME"]**2. / f[1].data
+        
+        if settings["fix_XY"]:
+            the_scale = sqrt(f[0].header["ES_E0"]/(f[0].header["ES_E0"] - f[0].header["ES_XY"]**2.))
         else:
-            fluxes[:len(f[0].data)] = f[0].data
-            weights[:len(f[0].data)] = 1. /f[1].data
+            the_scale = 1.
+
+        if SNIFS_in_counts:    
+            fluxes[:len(f[0].data)] = (f[0].data*the_scale)/f[0].header["EXPTPIPE"]
+            weights[:len(f[0].data)] = f[0].header["EXPTPIPE"]**2. / (f[1].data*the_scale**2.)
+        else:
+            fluxes[:len(f[0].data)] = f[0].data*the_scale
+            weights[:len(f[0].data)] = 1. /(f[1].data*the_scale**2.)
 
         f.close()
 
@@ -112,8 +123,27 @@ def select_nights_and_files(settings):
 
     fl_list = glob.glob(settings["input_files"])
     print "Read ", len(fl_list)
-    fl_list = [item for item in fl_list if (bad_fits_files.count(item.split("/")[-1]) == 0)]
+    for i in range(len(fl_list))[::-1]:
+        if any([fl_list[i].count(item) for item in bad_fits_files]):
+            print "Bad file! ", fl_list[i]
+            del fl_list[i]
+
     print "Excluding bad ", len(fl_list)
+    
+
+
+    print "Checking SNR..."
+    for i in range(len(fl_list))[::-1]:
+        f = pyfits.open(fl_list[i])
+        SNR = f[0].data/sqrt(f[1].data)
+        assert all(SNR > -100) and all(SNR < 10000), "Weird SNR!" + fl_list[i]
+        f.close()
+
+        if any(SNR < settings["minimum_SNR"]):
+            print fl_list[i], "has a low SNR!", median(SNR)
+            del fl_list[i]
+    print "Remaining files ", len(fl_list)
+
 
     possible_inputs["red_files"] = []
     possible_inputs["blue_files"] = []
@@ -127,7 +157,7 @@ def select_nights_and_files(settings):
             redfl = fl + ""
             bluefl = fl.replace(settings["red_name"], settings["blue_name"])
         else:
-            assert 0
+            assert 0, "Bad file " + fl
         
         # Have we already done this?
         if possible_inputs["red_files"].count(redfl) or possible_inputs["blue_files"].count(bluefl):
@@ -149,7 +179,7 @@ def select_nights_and_files(settings):
     print "Reading targets from fits files..."
     possible_inputs["targets"] = []
     possible_inputs["airmasses"] = []
-    header_keys = ["ALTITUDE", "AZIMUTH", "JD", "HA", "EXPTIME",
+    header_keys = ["ALTITUDE", "AZIMUTH", "JD", "HA", "EXPTPIPE",
                    "ES_CHI2_B", "ES_CHI2_R", "ES_PARAN_B", "ES_PARAN_R",
                    "ES_XC_B", "ES_XC_R", "ES_YC_B", "ES_YC_R",
                    "ES_XY_B", "ES_XY_R", "ES_E0_B", "ES_E0_R",
@@ -242,7 +272,7 @@ def select_nights_and_files(settings):
 
     print "Selecting stars..."
 
-    print settings["use_only_these_stars"] 
+    print 'settings["use_only_these_stars"]', settings["use_only_these_stars"] 
     if settings["use_only_these_stars"] != [None]:
         print "Selecting only these stars..."
         inds = where(
@@ -250,16 +280,79 @@ def select_nights_and_files(settings):
 
         for key in possible_inputs:
             possible_inputs[key] = array(possible_inputs[key][inds])
-            assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key]))
+
+    for key in possible_inputs:
+        assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key]))
 
     if settings["exclude_these_stars"] != [None]:
         print "Removing these stars..."
-        inds = where(
-            [settings["exclude_these_stars"].count(item) == 0 for item in possible_inputs["targets"]])
+
+        good_mask = [settings["exclude_these_stars"].count(item) == 0 for item in possible_inputs["targets"]]
+        inds = where(good_mask)
 
         for key in possible_inputs:
             possible_inputs[key] = array(possible_inputs[key][inds])
-            assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key]))
+       
+
+    print "Filtering based on ES parameters?"
+    if settings["cuts_to_apply"] != None:
+        print "Filtering based on ES parameters... files now", len(possible_inputs["red_files"])
+        [parname, minval, maxval, shortlong, redblue] = readcol(settings["cuts_to_apply"][0], 'affaa')
+        
+        for i in range(len(possible_inputs["targets"])):
+            for j in range(len(parname)):
+                if possible_inputs[ parname[j] ][i] != None:
+                    if (possible_inputs[ parname[j] ][i] < minval[j]) or (possible_inputs[ parname[j] ][i] > maxval[j]):
+                        # Falls in bad range!
+                        if (possible_inputs["EXPTPIPE"][i] > 2.5 and shortlong[j].count("L")) or (possible_inputs["EXPTPIPE"][i] <= 2.5 and shortlong[j].count("S")):
+                            # Bad range + expsoure time!
+                            
+                            if redblue[j].count("B"):
+                                possible_inputs["blue_files"][i] = None
+
+                            if redblue[j].count("R"):
+                                possible_inputs["red_files"][i] = None
+
+                            
+        good_mask = []
+        for i in range(len(possible_inputs["red_files"])):
+            if (possible_inputs["red_files"][i] != None) or (possible_inputs["blue_files"][i] != None):
+                good_mask.append(1)
+            else:
+                good_mask.append(0)
+
+        inds = where(good_mask)
+        for key in possible_inputs:
+            possible_inputs[key] = array(possible_inputs[key][inds])
+
+        print "Files left ", len(possible_inputs["red_files"])
+
+    for targ in unique(possible_inputs["targets"]):
+        # After filtering is done
+        inds = where(possible_inputs["targets"] == targ)
+        print "For ", targ, ", ", len(inds[0]), " observations"
+        
+        these_red = possible_inputs["red_files"][inds]
+        these_blue = possible_inputs["blue_files"][inds]
+
+        these_red = [item for item in these_red if item != None]
+        these_blue = [item for item in these_blue if item != None]
+
+        print len(these_blue), len(these_red), " blue/red found"
+
+        if len(these_blue) == 0 or len(these_red) == 0:
+            print "Deleting ", targ
+
+            inds = where(possible_inputs["targets"] != targ)
+            for key in possible_inputs:
+                possible_inputs[key] = array(possible_inputs[key][inds])
+
+
+
+
+    for key in possible_inputs:
+        assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key]))
+
 
     print "Sorting..."
     
@@ -384,7 +477,7 @@ def read_data():
     for blue_file, red_file, standard_name, HA in zip(aux_info["blue_files"], aux_info["red_files"], aux_info["obs_standard_names"], aux_info["HA"]):
         print "Reading ", obs_count, blue_file, red_file, HA
         #snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb)
-        flux, weight = read_snf_fits(the_file2 = red_file, the_file4 = blue_file, SNIFS_in_counts = settings["SNIFS_in_counts"], nlamb = stan_data["n_lamb"])
+        flux, weight = read_snf_fits(the_file2 = red_file, the_file4 = blue_file, SNIFS_in_counts = settings["SNIFS_in_counts"], nlamb = stan_data["n_lamb"], settings = settings)
 
         stan_data["obs_fluxes"].append(flux)
         weights.append(weight/(1. + weight*(flux*settings["uncertainty_floor"])**2.)

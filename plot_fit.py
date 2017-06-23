@@ -1,0 +1,71 @@
+from numpy import *
+from matplotlib import use
+use("PDF")
+import matplotlib.pyplot as plt
+import cPickle as pickle
+from FileRead import readcol
+import sys
+from scipy.interpolate import interp1d
+
+compare_with_init = int(sys.argv[1])
+
+
+(stan_data, settings, aux_info) = pickle.load(open(sys.argv[2] + "/save.pickle", 'rb'))
+
+labels = {"test_calib_stages_newestinit_fixedfund_wdmodels_badfrompipe_HAfit_highSN_studentt_02-03_noBD+28": "Student T, 02-03, No BD+28",
+          "test_calib_stages_newestinit_fixedfund_wdmodels_badfrompipe_HAfit_highSN_mixture": "Two-Gaussian Mixture",
+          "test_calib_stages_newestinit_fixedfund_wdmodels_badfrompipe_HAfit_highSN_mixture_02-03": "Two-Gaussian Mixture, 02-03",
+          "test_calib_stages_newestinit_fixedfund_wdmodels_badfrompipe_HAfit_highSN_mixture_goodseeing": "Two-Gaussian Mixture, Bad Obs Cut",
+          "test_calib_stages_newestinit_fixedfund_wdmodels_badfrompipe_HAfit_highSN_mixture_goodseeing_flat_02-03_noBD+28": "Two-Gaussian Mixture, Bad Obs Cut, XC+YC Flat, 02-03, No BD+28",
+          "test_calib_stages_newestinit_fixedfund_wdmodels_badfrompipe_HAfit_highSN_mixture_goodseeing_strict": "Two-Gaussian Mixture, Strict Bad Obs Cut",
+          "test_calib_stages_newestinit_fixedfund_wdmodels_badfrompipe_HAfit2_highSN_mixture_goodseeing_strict": "Two-Gaussian Mixture, Strict Bad Obs Cut, Long HA Fit",
+          "test_calib_stages_newestinit_fixedfund_wdmodels_badfrompipe_HAfit_highSN_laplace_goodseeing_strict": "Laplace, Strict Bad Obs Cut",
+          "test_calib_stages_newestinit_fixedfund_wdmodels_badfrompipe_HAfit_highSN_mixture_goodseeing_nightslope": "Two-Gaussian Mixture, Bad Obs Cut, Slope Cal"}
+
+clrs = ['b', 'r', 'g', 'k', 'orange', 'c', 'gray', 'm', 'brown']
+
+plt.figure(figsize = (10, stan_data["n_standard"]*4))
+
+for i in range(stan_data["n_standard"]):
+    plt.subplot(stan_data["n_standard"], 1, i+1)
+
+    for fl, clr in zip(sys.argv[2:], clrs):
+
+        print fl
+        [x, y, dy] = readcol(fl + "/standards_txt/" + aux_info["standard_names"][i] + ".txt", 'fff')
+
+        if compare_with_init:
+            init_stand = aux_info["initial_standards"][aux_info["standard_names"][i]]
+            
+            for j in range(len(x)):
+                ind = argmin(abs(x[j] - stan_data["lambs"]))
+                assert abs(x[j] - stan_data["lambs"][ind]) < 0.1
+                orig.append(aux_info["initial_standards"][aux_info["standard_names"][i]][ind])
+            orig = array(orig)
+
+        else:
+            [xorig, yorig, NA] = readcol(sys.argv[2] + "/standards_txt/" + aux_info["standard_names"][i] + ".txt", 'fff')
+
+            orig = interp1d(concatenate(([2*xorig[0] - xorig[1]], xorig, [2*xorig[-1] - xorig[-2]])),
+                            concatenate(([yorig[0]], yorig, [yorig[-1]])), kind = 'linear')(x)
+
+            print orig
+            
+        y = array(y)
+        dy = array(dy)
+
+        the_label = labels.get(fl.split("/")[-1], fl.split("/")[-1])
+        print "the_label ", the_label
+        plt.fill_between(x, -2.5*log10(y/orig) - (2.5/log(10.))*dy/y, -2.5*log10(y/orig) + (2.5/log(10.))*dy/y, color = clr, alpha = 0.5, linewidth = 0,
+                         label = the_label, zorder = random.random()
+        )
+    plt.title(aux_info["standard_names"][i], size = 10)
+    plt.axhline(0)
+    plt.legend(loc = 'best', fontsize = 5)
+    plt.ylim(-0.1, 0.1)
+    plt.xlabel("Wavelength", size = 10)
+    plt.ylabel("-2.5*log$_{10}$ (new/original)", size = 10)
+    plt.xticks(size = 8)
+    plt.yticks(size = 8)
+plt.savefig("compare_with_init.pdf"*compare_with_init + "compare_runs.pdf"*(1 - compare_with_init), bbox_inches = 'tight')
+plt.close()

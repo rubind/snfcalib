@@ -22,6 +22,9 @@ data {
     real uncertainty_on_fundamental;
 
     vector [n_obs] scaled_HAs;
+    matrix [n_obs, 4] scaled_seeing;
+    matrix [n_obs, 4] scaled_XY;
+    matrix [n_obs, 3] scaled_SFLUX;
     vector [n_obs] JD_wrt_mid;
 
     vector [n_obs] ES_XC;
@@ -30,6 +33,9 @@ data {
     int uncertainty_model; // 1 -> Student's t, 2 -> Mixture-Model, 3 -> Laplacian
     int fit_for_flat; // 1-> yes
     int fit_for_night_slope; // 1 -> yes
+    int fit_for_seeing; // 1 -> yes
+    int fit_for_XY; // 1 -> yes
+    int fit_for_SFLUX; // 1-> yes
 }
 
 
@@ -51,25 +57,29 @@ parameters {
 
     vector [n_night] est_calibs;
     vector [n_night] d_calib_d_JD;
-    real <lower = 0, upper = 0.15> sigma_d_calib_d_JD;
+    real <lower = 0, upper = 0.1> sigma_d_calib_d_JD;
 
     vector <lower = 0> [n_night] atm_k;
     real atm_k_0;
-    real <lower = 0> atm_k_sig;
+    real <lower = 0, upper = 0.2> atm_k_sig;
 
-    vector [4] shutter_time; // 3rd-order polynomial in HA; term at HA=0 is degenerate with relative long/short uncertainty distribution centroid, so don't also need to include that centroid
+    vector [3] shutter_time; // 3rd-order polynomial in HA; term at HA=0 is degenerate with relative long/short uncertainty distribution centroid, so don't also need to include that centroid
 
     vector <lower = 0, upper = 0.2> [n_exptime_cat] out_frac;
-    vector <lower = -0.2, upper = 0.2> [n_exptime_cat] out_mean;
+    vector [n_exptime_cat] out_mean;
 
-    vector <lower = 0.00, upper = 0.06> [n_exptime_cat] sig_in;
-    vector <lower = 0.03, upper = 0.3> [n_exptime_cat] sig_out;
+    vector <lower = 0.0, upper = 0.04> [n_exptime_cat] sig_in;
+    vector <lower = 0.04, upper = 0.4> [n_exptime_cat] sig_out;
 
-    vector <lower = 0.01, upper = 0.1> [n_exptime_cat] err_sig; // For Student's t or Laplacian
+    vector <lower = 0, upper = 0.04> [n_exptime_cat] err_sig; // For Student's t or Laplacian
     vector <lower = 2, upper = 30> [n_exptime_cat] err_nu; // For Student's t
 
-    vector [3] XC_pars [n_exptime_cat];
-    vector [3] YC_pars [n_exptime_cat];
+    vector [5] XC_pars [n_exptime_cat];
+
+
+    vector [4] seeing_pars [n_exptime_cat];
+    vector [4] XY_pars [n_exptime_cat];
+    vector [3] SFLUX_pars[n_exptime_cat];
 }
 
 transformed parameters {
@@ -78,6 +88,9 @@ transformed parameters {
     real flat_term;
     real HA_term;
     real JD_term;
+    real seeing_term;
+    real XY_term;
+    real SFLUX_term;
 
     for (i in 1:n_standard - n_fundstandard) {
         est_standards[nonfund_stand_inds[i] + 1] <- est_standards_par[i];
@@ -90,8 +103,9 @@ transformed parameters {
     
     for (i in 1:n_obs) {
         if (fit_for_flat == 1) {
-            flat_term <- XC_pars[obs_exptime_cat[i] + 1][1]*ES_XC[i] + XC_pars[obs_exptime_cat[i] + 1][2]*ES_XC[i]^2 + XC_pars[obs_exptime_cat[i] + 1][3]*ES_XC[i]^3 +
-                         YC_pars[obs_exptime_cat[i] + 1][1]*ES_YC[i] + YC_pars[obs_exptime_cat[i] + 1][2]*ES_YC[i]^2 + YC_pars[obs_exptime_cat[i] + 1][3]*ES_YC[i]^3;
+            flat_term <- XC_pars[obs_exptime_cat[i] + 1][1]*ES_XC[i] + XC_pars[obs_exptime_cat[i] + 1][2]*ES_XC[i]^2 +
+                         XC_pars[obs_exptime_cat[i] + 1][3]*ES_YC[i] + XC_pars[obs_exptime_cat[i] + 1][4]*ES_YC[i]^2 + 
+                         XC_pars[obs_exptime_cat[i] + 1][5]*ES_XC[i]*ES_YC[i];
         } else {
             flat_term <- 0;
         }
@@ -102,11 +116,28 @@ transformed parameters {
             JD_term <- 0;
         }
 
+        if (fit_for_seeing == 1) {
+            seeing_term <- seeing_pars[obs_exptime_cat[i] + 1]' * scaled_seeing[i]';
+        } else {
+	    seeing_term <- 0;
+        }
 
-	HA_term <- 1.08574*(shutter_time[1] + shutter_time[2]*scaled_HAs[i] + shutter_time[3]*scaled_HAs[i]^2 + shutter_time[4]*scaled_HAs[i]^3)/obs_exptime[i];
+        if (fit_for_XY == 1) {
+            XY_term <- XY_pars[obs_exptime_cat[i] + 1]' * scaled_XY[i]';
+        } else {
+            XY_term <- 0;
+        }
+
+        if (fit_for_SFLUX == 1) {
+            SFLUX_term <- SFLUX_pars[obs_exptime_cat[i] + 1]' * scaled_SFLUX[i]';
+        } else {
+            SFLUX_term <- 0;
+        }
+
+	HA_term <- 1.08574*(shutter_time[1]*scaled_HAs[i] + shutter_time[2]*scaled_HAs[i]^2 + shutter_time[3]*scaled_HAs[i]^3)/obs_exptime[i];
 
         the_model[i] <- est_standards[obs_standards[i] + 1] + est_calibs[obs_nights[i] + 1] +
-		     	HA_term + flat_term + JD_term + 
+		     	HA_term + flat_term + JD_term + seeing_term + XY_term + SFLUX_term + 
 		        obs_airmasses[i] * atm_k[obs_nights[i] + 1];
 
         //print ("est s", est_standards[obs_standards[i] + 1], obs_standards[i]);
@@ -123,7 +154,7 @@ model {
     	if (obs_errs[i] < 1) {
 
             if (uncertainty_model == 1) {
-	    	obs_fluxes[i] ~ student_t(err_nu[obs_exptime_cat[i] + 1], the_model[i], err_sig[obs_exptime_cat[i] + 1]);
+	    	obs_fluxes[i] ~ student_t(err_nu[obs_exptime_cat[i] + 1], the_model[i], sqrt(obs_errs[i]^2 + err_sig[obs_exptime_cat[i] + 1]^2));
             }
             if (uncertainty_model == 2) {
                 increment_log_prob(log_sum_exp(  log(1 - out_frac[obs_exptime_cat[i] + 1]) + normal_log(obs_fluxes[i], the_model[i], sqrt(obs_errs[i]^2 + sig_in[obs_exptime_cat[i] + 1]^2)),
@@ -136,21 +167,29 @@ model {
         }
     }
 
-    atm_k ~ lognormal(atm_k_0, atm_k_sig);
-    d_calib_d_JD ~ normal(0, sigma_d_calib_d_JD);
+    atm_k ~ normal(atm_k_0, atm_k_sig);
 
-    atm_k_0 ~ normal(-1, 1);
-    atm_k_sig ~ normal(-1, 1);
+    atm_k_0 ~ normal(0.3, 0.3);
+    atm_k_sig ~ normal(0.03, 0.03);
+    
 
     shutter_time ~ normal(0, 0.1);
-
+    est_calibs ~ normal(0, 10);
+    est_standards_par ~ normal(0, 10);
+    
+    out_mean ~ normal(0, 0.1);
 
     for (i in 1:n_exptime_cat) {
         XC_pars[i] ~ normal(0, 0.1);
-        YC_pars[i] ~ normal(0, 0.1);
+        seeing_pars[i] ~ normal(0, 0.05);
+	XY_pars[i] ~ normal(0, 0.05);
+        SFLUX_pars[i] ~ normal(0, 0.05);
     }
+
+    
     if (fit_for_night_slope == 0) {
         d_calib_d_JD ~ normal(0, 1);
-        sigma_d_calib_d_JD ~ normal(10, 1);
+    } else {
+        d_calib_d_JD ~ normal(0, sigma_d_calib_d_JD);
     }
 }
