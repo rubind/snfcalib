@@ -636,10 +636,12 @@ def standards_to_txt(sample_file, stan_data, aux_info, line_indices = [-7]):
         writecol("standards_txt/%s.txt" % stand, [stan_data["lambs"], mean_stand])
 
         
-        
+
+
+
 
 """
-import pylab
+Import pylab
 
 data = read_from_samples("calib_samples.dat_1.csv")
 

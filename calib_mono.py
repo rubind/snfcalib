@@ -78,6 +78,7 @@ def get_SFLUX_basis():
 parser = argparse.ArgumentParser()
 
 parser.add_argument("--ind", help="Wavelength Index", type=int)
+parser.add_argument("--suff", help="Pickle Suffix", type=str, default = "")
 parser.add_argument("--uncmod", help="Uncertainty Model: 1=Student's t, 2=Mixture Model, 3=Laplacian", type=int, default = 1)
 parser.add_argument("--fitflat", help="Fit for Flat-Field", type=int, default = 0)
 parser.add_argument("--fitnight", help="Fit for Night Slope", type=int, default = 0)
@@ -221,7 +222,7 @@ if 1:
 
     fit_params = fit.extract(permuted=True)
     if ind % 20 == 0:
-        pickle.dump(fit_params, open("pickle_files/pickle_%04i_wv=%.3f.txt" % (ind, stan_data["lambs"][ind]), 'wb'))
+        pickle.dump(fit_params, open("pickle_files/pickle_%04i_wv=%.3f%s.txt" % (ind, stan_data["lambs"][ind], opts.suff), 'wb'))
 
     est_standards = 10.**(-0.4*fit_params["est_standards"])
 

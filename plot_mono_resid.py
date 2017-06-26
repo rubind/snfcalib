@@ -391,6 +391,11 @@ if len(all_wave_resid[0]) < 25:
             possible_bad_spectra_inds.append(i)
             print str(aux_info["blue_files"][i]).split("/")[-1]
             print str(aux_info["red_files"][i]).split("/")[-1]
+        elif abs(median(all_wave_resid[i][good_inds])) > 0.2:
+            print "0.2, not 0.25:"
+            print str(aux_info["blue_files"][i]).split("/")[-1]
+            print str(aux_info["red_files"][i]).split("/")[-1]
+
     print "Looking for bad wavelengths:"
     
     for i in range(len(all_wave_resid)):
