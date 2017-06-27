@@ -639,26 +639,51 @@ def standards_to_txt(sample_file, stan_data, aux_info, line_indices = [-7]):
 
 
 
+def refractiveIndex(lbda, P=617., T=2., RH=0):
+    """Compute refractive index at vacuum wavelength *lbda* [Ang] for
+    pressure *P* [mbar], temperature *T* [C] and relative humidity
+    *RH* [%] according to (modified) Edln Calculation of the Index of
+    Refraction from NIST 'Refractive Index of Air Calculator'.  CO2
+    concentration is fixed to 450 A micro mol/mol.
 
-"""
-Import pylab
+    Note that *Mauna-Loa* CO2 concentration rises steadily from 370 to
+    390 ppm between 2000 and 2010.
 
-data = read_from_samples("calib_samples.dat_1.csv")
+    Source: http://emtoolbox.nist.gov/Wavelength/Documentation.asp
+    """
 
-print data["est_standards"].shape
-for i in range(len(data["est_standards"][0])):
-    this_stand = data["est_standards"][0,i,:]
-    ref_stand = data["est_standards"][0,5,:]
-    pylab.subplot(len(data["est_standards"][0])/2, 2, i+1)
-    pylab.plot(this_stand/ref_stand, label = str(i) + "_" + str(mean(this_stand)) , color = (0.7, 0.7, 0.7))
-    pylab.plot(arange(len(this_stand)), median(this_stand/ref_stand)*ones(len(this_stand)), label = str(i) + "_" + str(mean(this_stand)) , color = (0.7, 0.7, 0.7))
-    for j in range(0, len(this_stand)-101, 100):
-        pylab.plot(j+50, mean(this_stand[j:j+100])/mean(ref_stand[j:j+100]), '.', color = 'k')
+    A = 8342.54
+    B = 2406147.
+    C = 15998.
+    D = 96095.43
+    E = 0.601
+    F = 0.00972
+    G = 0.003661
 
+    iml2 = (lbda * 1e-4)**-2              # 1/(lambda in microns)**2
+    nsm1e2 = 1e-6 * (A + B / (130. - iml2) + C / (38.9 - iml2))  # (ns - 1)*1e2
+    # P in mbar = 1e2 Pa
+    X = (1. + 1e-6 * (E - F * T) * P) / (1. + G * T)
+    n = 1. + P * nsm1e2 * X / D             # ref. index corrected for P,T
 
-pylab.legend(loc = 'best')
-pylab.show()
+    if RH:                              # Humidity correction
+        pv = RH / 100. * saturationVaporPressure(T)  # [Pa]
+        n -= 1e-10 * (292.75 / (T + 273.15)) * (3.7345 - 0.0401 * iml2) * pv
 
+    return n
 
+def get_xy_lambda(lamb, zenith_angle, parallactic_angle, x0, y0, lref = 5000., spaxnotarcsec = 1):
+    RAD2ARC = 206264.80624709636
+    deg_to_rad = 180./pi
+    
+    get_scale = RAD2ARC * (refractiveIndex(lamb)**-2. -  refractiveIndex(lref)**-2.) * 0.5
+    
+    if spaxnotarcsec:
+        get_scale /= 0.43
 
-"""
+    dz = tan(zenith_angle/deg_to_rad) * get_scale
+    x = x0 + dz * sin(parallactic_angle/deg_to_rad)
+    y = y0 - dz * cos(parallactic_angle/deg_to_rad)
+
+    return x, y
+

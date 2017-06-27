@@ -16,6 +16,7 @@ import time
 import pyfits
 import sys
 import multiprocessing as mp
+from calib_functions import get_xy_lambda
 
 
 def val_to_rgb(val):
@@ -151,7 +152,9 @@ save_img(all_wave_data, "all_wave_data.fits")
 
 
 keys_to_plot = ["ALTITUDE", "AZIMUTH", "HA",
-                "ES_CHI2_B", "ES_CHI2_R", "ES_XC_B", "ES_XC_R",
+                "ES_CHI2_B", "ES_CHI2_R", 
+                "XC", "YC",
+                "ES_XC_B", "ES_XC_R",
                 "ES_YC_B", "ES_YC_R", "ES_XY_B", "ES_XY_R",
                 "ES_E0_B", "ES_E0_R", "ES_A0_B", "ES_A0_R",
                 "ES_A1_B", "ES_A1_R", "ES_A2_B", "ES_A2_R",
@@ -207,26 +210,64 @@ for robust in [0, 1]:
         if robust:
             plt.figure(2, figsize = (8, 24))
 
-        x = array(aux_info[key])
+        if key == "XC" or key == "YC":
+            the_bins = arange(-10., 10.1, 0.5)
+            xscatter = 0.125
+        else:
+            x = array(aux_info[key])
         
-        good_inds = where(1 - equal(x, None))
-        x = x[good_inds]
+            good_inds = where(1 - equal(x, None))
+            x = x[good_inds]
 
-        xscatter = (x.max() - x.min())/60.
-        xlimrange = [1e100, -1e100]
-        the_bins = linspace(array(x).min()*0.99, array(x).max()*1.01, 15)
+            xscatter = (x.max() - x.min())/60.
+            xlimrange = [1e100, -1e100]
+            the_bins = linspace(array(x).min()*0.99, array(x).max()*1.01, 15)
 
-        iter_count = 0
-        while sum(x > the_bins[1])/float(sum(x < the_bins[1])) < 0.6:
-            iter_count += 1
-            the_bins = linspace(array(x).min()*0.99, array(x).max()*1.01, 15*2.**iter_count)
-            xscatter /= 2.
+            iter_count = 0
+            while sum(x > the_bins[1])/float(sum(x < the_bins[1])) < 0.6:
+                iter_count += 1
+                the_bins = linspace(array(x).min()*0.99, array(x).max()*1.01, 15*2.**iter_count)
+                xscatter /= 2.
 
 
         plt.figure(1, figsize = (16*1.5**iter_count, 24))
 
 
         for i in range(nwave):
+            if key == "XC" or key == "YC":
+                x = []
+                for j in range(len(aux_info["ALTITUDE"])):
+                    if i < len(aux_info["blue_lambs"]):
+                        if aux_info["blue_files"][j] == None:
+                            x.append(None)
+                        else:
+                            lambx, lamby = get_xy_lambda(lamb = waves[i],
+                                                         zenith_angle = 90. - aux_info["ALTITUDE"][j],
+                                                         parallactic_angle = aux_info["ES_PARAN_B"][j],
+                                                         x0 = aux_info["ES_XC_B"][j], y0 = aux_info["ES_YC_B"],
+                                                         lref = 5000.)
+                            
+                            if key == "XC":
+                                x.append(lambx)
+                            else:
+                                x.append(lamby)
+
+                    else:
+                        if aux_info["red_files"][j] == None:
+                            x.append(None)
+                        else:
+                            lambx, lamby = get_xy_lambda(lamb = waves[i],
+                                                         zenith_angle = 90. - aux_info["ALTITUDE"][j],
+                                                         parallactic_angle = aux_info["ES_PARAN_R"][j],
+                                                         x0 = aux_info["ES_XC_R"][j], y0 = aux_info["ES_YC_R"],
+                                                         lref = 5000.)
+                            if key == "XC":
+                                x.append(lambx)
+                            else:
+                                x.append(lamby)
+                            
+                good_inds = where(1 - equal(x, None))
+
             the_color = val_to_rgb(scaled_waves[i])
             if label_inds.count(i):
                 the_label = "%.2f" % waves[i]
