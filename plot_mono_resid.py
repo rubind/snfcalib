@@ -4,9 +4,9 @@ use("PDF")
 import matplotlib.pyplot as plt
 import sys
 import cPickle as pickle
-from scipy.stats import gaussian_kde
+from scipy.stats import gaussian_kde, scoreatpercentile
 from scipy.interpolate import interp1d
-from FileRead import writecol
+from FileRead import readcol, writecol
 from DavidsNM import save_img
 import matplotlib.patches as patches
 from matplotlib.backends.backend_pdf import PdfPages
@@ -75,8 +75,18 @@ def str_to_HA(thestr):
 def read_pickle(pfl):
     print "Loading ", pfl
     fit_results = pickle.load(open(pfl, "rb" ) )
-    return  median(fit_results["the_model"], axis = 0)
-  
+
+
+    return  dict(the_model = median(fit_results["the_model"], axis = 0),
+                 atm_k_0 = median(fit_results["atm_k_0"], axis = 0),
+                 atm_k_sig = median(fit_results["atm_k_sig"], axis = 0),
+                 atm_k_50 = scoreatpercentile(median(fit_results["atm_k"], axis = 0), 50),
+                 atm_k_16 = scoreatpercentile(median(fit_results["atm_k"], axis = 0), 15.8655),
+                 atm_k_84 = scoreatpercentile(median(fit_results["atm_k"], axis = 0), 84.1345),
+                 est_calibs = median(fit_results["est_calibs"], axis = 0),
+                 shutter_time = median(fit_results["shutter_time"], axis = 0)
+                 )
+
 
 reread = int(sys.argv[1])
 skip = int(sys.argv[2])
@@ -135,23 +145,117 @@ if reread:
     thread_count = 12
     print "Reading using %i threads..." % thread_count
     pool = mp.Pool(processes = thread_count)
-    all_wave_model = pool.map(read_pickle, mono_pickles)
+    combined = pool.map(read_pickle, mono_pickles)
+    print "combined[0]", combined[0]
+
+    all_wave_model = [item["the_model"] for item in combined]
+    all_wave_atm_k_0 = array([item["atm_k_0"] for item in combined])
+    all_wave_atm_k_sig = array([item["atm_k_sig"] for item in combined])
+    est_calibs = array([item["est_calibs"] for item in combined])
+    all_wave_atm_k_50 = array([item["atm_k_50"] for item in combined])
+    all_wave_atm_k_16 = array([item["atm_k_16"] for item in combined])
+    all_wave_atm_k_84 = array([item["atm_k_84"] for item in combined])
+    shutter_time = array([item["shutter_time"] for item in combined])
 
     all_wave_model = transpose(array(all_wave_model))
 
     all_wave_resid = all_wave_data - all_wave_model
     save_img(all_wave_resid, "all_wave_resid.fits")
+    save_img(est_calibs, "est_calibs.fits")
+    save_img(shutter_time, "shutter_time.fits")
+
+    writecol("all_wave_atm.txt", [all_wave_atm_k_0, all_wave_atm_k_sig, all_wave_atm_k_16, all_wave_atm_k_50, all_wave_atm_k_84])
+    
 
 else:
     f = pyfits.open("all_wave_resid.fits")
     all_wave_resid = f[0].data
     f.close()
 
+    f = pyfits.open("est_calibs.fits")
+    est_calibs = f[0].data
+    f.close()
+
+    f = pyfits.open("shutter_time.fits")
+    shutter_time = f[0].data
+    f.close()
+    
+    [all_wave_atm_k_0, all_wave_atm_k_sig, all_wave_atm_k_16, all_wave_atm_k_50, all_wave_atm_k_84] = readcol("all_wave_atm.txt", 'ff,fff')
+
+
+
+
 save_img(all_wave_model, "all_wave_model.fits")
 save_img(all_wave_data, "all_wave_data.fits")
 
 
-keys_to_plot = ["ALTITUDE", "AZIMUTH", "HA",
+plt.figure()
+plotHA = linspace(-1, 1, 100)
+for i in range(len(shutter_time)):
+    plt.plot(plotHA, shutter_time[i][0] + shutter_time[i][1]*plotHA + shutter_time[i][2]*plotHA**2. + shutter_time[i][3]*plotHA**3., color = val_to_rgb(scaled_waves[i]), alpha = 0.2)
+plt.ylabel("Adjustment to Exposure Time")
+plt.xlabel("HA")
+plt.savefig("shutter.pdf", bbox_inches = 'tight')
+plt.close()
+
+
+plt.figure(figsize = (8, 12))
+plt.subplot(2,1,1)
+plt.fill_between(waves, all_wave_atm_k_0 - all_wave_atm_k_sig, all_wave_atm_k_0 + all_wave_atm_k_sig, alpha = 0.5, label = "Monochromatic Fit Hyperparam", linewidth = 0, color = 'b')
+plt.fill_between(waves, all_wave_atm_k_16, all_wave_atm_k_84, alpha = 0.5, label = "Monochromatic Fit", linewidth = 0, color = 'g')
+
+[atm_lamb, atm_k, atm_dk] = readcol("../atmosphere/atmosphericExtinction.txt", 'fff')
+linds = where(atm_lamb > 3295)
+plt.fill_between(atm_lamb[linds], atm_k[linds] - atm_dk[linds], atm_k[linds] + atm_dk[linds], alpha = 0.5, label = "Buton", linewidth = 0, color = 'r')
+
+plt.legend(loc = 'best')
+plt.xlabel("Wavelength")
+plt.ylabel("Atmosphere Model (mag/airmass)")
+plt.subplot(2,1,2)
+
+plt.axhline(0)
+ifn = interp1d(atm_lamb[linds], atm_k[linds], kind = 'linear')
+plt.fill_between(waves, all_wave_atm_k_0 - all_wave_atm_k_sig - ifn(waves), all_wave_atm_k_0 + all_wave_atm_k_sig - ifn(waves), alpha = 0.5, label = "Monochromatic Fit Hyperparam", linewidth = 0, color = 'b')
+plt.fill_between(waves, all_wave_atm_k_16 - ifn(waves), all_wave_atm_k_84 - ifn(waves), alpha = 0.5, label = "Monochromatic Fit", linewidth = 0, color = 'g')
+
+plt.xlabel("Wavelength")
+plt.ylabel("Atmosphere Model (mag/airmass) Residual")
+
+plt.savefig("atm_model.pdf", bbox_inches = 'tight')
+plt.close()
+
+
+print "est_calibs", est_calibs.shape
+
+plt.figure()
+for i in range(len(est_calibs)):
+    plt.plot(est_calibs[i], color = val_to_rgb(scaled_waves[i]))
+    
+
+plt.xlabel("Night Index")
+plt.ylabel("-2.5*log10(Calib)")
+plt.savefig("est_calib_vs_time.pdf", bbox_inches = 'tight')
+plt.close()
+
+f = open("calib_table.txt", 'w')
+for i in range(len(est_calibs[0])):
+    if i == 0:
+        f.write("#Night\t")
+        for j in range(len(est_calibs))[::6]:
+            f.write("wv=%.2f\t" % waves[j])
+        f.write('\n')
+
+    f.write(aux_info["night_names"][i] + '\t')
+    for j in range(len(est_calibs))[::6]:
+        f.write("%.3f\t" % est_calibs[j,i])
+    f.write('\n')
+f.close()
+
+
+aux_info["JDmod365.24"] = array(aux_info["JD"]) % 365.24
+aux_info["JD_cent"] = array(aux_info["JD"]) - median(aux_info["JD"])
+
+keys_to_plot = ["ALTITUDE", "AZIMUTH", "HA", "JD_cent", "JDmod365.24",
                 "ES_CHI2_B", "ES_CHI2_R", 
                 "XC", "YC",
                 "ES_XC_B", "ES_XC_R",
@@ -213,6 +317,7 @@ for robust in [0, 1]:
         if key == "XC" or key == "YC":
             the_bins = arange(-10., 10.1, 0.5)
             xscatter = 0.125
+            xlimrange = [-10, 10]
         else:
             x = array(aux_info[key])
         
@@ -232,7 +337,7 @@ for robust in [0, 1]:
 
         plt.figure(1, figsize = (16*1.5**iter_count, 24))
 
-
+        xc_yc_hist = []
         for i in range(nwave):
             if key == "XC" or key == "YC":
                 x = []
@@ -241,10 +346,11 @@ for robust in [0, 1]:
                         if aux_info["blue_files"][j] == None:
                             x.append(None)
                         else:
+
                             lambx, lamby = get_xy_lambda(lamb = waves[i],
                                                          zenith_angle = 90. - aux_info["ALTITUDE"][j],
                                                          parallactic_angle = aux_info["ES_PARAN_B"][j],
-                                                         x0 = aux_info["ES_XC_B"][j], y0 = aux_info["ES_YC_B"],
+                                                         x0 = aux_info["ES_XC_B"][j], y0 = aux_info["ES_YC_B"][j],
                                                          lref = 5000.)
                             
                             if key == "XC":
@@ -259,7 +365,7 @@ for robust in [0, 1]:
                             lambx, lamby = get_xy_lambda(lamb = waves[i],
                                                          zenith_angle = 90. - aux_info["ALTITUDE"][j],
                                                          parallactic_angle = aux_info["ES_PARAN_R"][j],
-                                                         x0 = aux_info["ES_XC_R"][j], y0 = aux_info["ES_YC_R"],
+                                                         x0 = aux_info["ES_XC_R"][j], y0 = aux_info["ES_YC_R"][j],
                                                          lref = 5000.)
                             if key == "XC":
                                 x.append(lambx)
@@ -267,6 +373,8 @@ for robust in [0, 1]:
                                 x.append(lamby)
                             
                 good_inds = where(1 - equal(x, None))
+                x = array(x)[good_inds]
+                xc_yc_hist.extend(x)
 
             the_color = val_to_rgb(scaled_waves[i])
             if label_inds.count(i):
@@ -352,15 +460,21 @@ for robust in [0, 1]:
 
 
         plt.subplot(3,2,5)
-        plt.hist(x, bins = the_bins)
-        plt.hist(x[shortinds], bins = the_bins, label = 'short')
+        if key == "XC" or key == "YC":
+            plt.hist(xc_yc_hist, bins = the_bins)
+        else:
+            plt.hist(x, bins = the_bins)
+            plt.hist(x[shortinds], bins = the_bins, label = 'short')
         plt.title(key)
         ylim = plt.ylim()
         plt.legend(loc = 'best')
 
         plt.subplot(3,2,6)
-        plt.hist(x, bins = the_bins)
-        plt.hist(x[shortinds], bins = the_bins, label = 'short')
+        if key == "XC" or key == "YC":
+            plt.hist(xc_yc_hist, bins =the_bins)
+        else:
+            plt.hist(x, bins = the_bins)
+            plt.hist(x[shortinds], bins = the_bins, label = 'short')
         plt.title(key)
         plt.yscale('log')
         plt.ylim(0.1, ylim[1])

@@ -7,7 +7,23 @@ from FileRead import readcol
 import sys
 from scipy.interpolate import interp1d
 
+def get_mag_diff(x1, y1, x2, y2, filt):
+    ilambs = linspace(filt[0], filt[1], 1000.)
+    ifn1 = interp1d(x1, y1, kind = 'linear')
+    ifn2 = interp1d(x2, y2, kind = 'linear')
+
+    return -2.5*log10((ifn1(ilambs)*ilambs).sum()/(ifn2(ilambs)*ilambs).sum()
+                      )
+
 compare_with_init = int(sys.argv[1])
+
+filts = [[3300,4102],
+         [4102,5100],
+         [5200,6289],
+         [6289,7607],
+         [7607,9200]]
+
+filtnames = "UBVRI"
 
 
 (stan_data, settings, aux_info) = pickle.load(open(sys.argv[2] + "/save.pickle", 'rb'))
@@ -26,10 +42,14 @@ clrs = ['b', 'r', 'g', 'k', 'orange', 'c', 'gray', 'm', 'brown']
 
 plt.figure(figsize = (10, stan_data["n_standard"]*4))
 
-for i in range(stan_data["n_standard"]):
-    plt.subplot(stan_data["n_standard"], 1, i+1)
 
-    for fl, clr in zip(sys.argv[2:], clrs):
+for fl, clr in zip(sys.argv[2:], clrs):
+    standard_diffs = {}
+    for filt in filtnames:
+        standard_diffs[filt] = []
+
+    for i in range(stan_data["n_standard"]):
+        plt.subplot(stan_data["n_standard"], 1, i+1)
 
         print fl
         [x, y, dy] = readcol(fl + "/standards_txt/" + aux_info["standard_names"][i] + ".txt", 'fff')
@@ -59,13 +79,13 @@ for i in range(stan_data["n_standard"]):
         plt.fill_between(x, -2.5*log10(y/orig) - (2.5/log(10.))*dy/y, -2.5*log10(y/orig) + (2.5/log(10.))*dy/y, color = clr, alpha = 0.5, linewidth = 0,
                          label = the_label, zorder = random.random()
         )
-    plt.title(aux_info["standard_names"][i], size = 10)
-    plt.axhline(0)
-    plt.legend(loc = 'best', fontsize = 5)
-    plt.ylim(-0.1, 0.1)
-    plt.xlabel("Wavelength", size = 10)
-    plt.ylabel("-2.5*log$_{10}$ (new/original)", size = 10)
-    plt.xticks(size = 8)
-    plt.yticks(size = 8)
+        plt.title(aux_info["standard_names"][i], size = 10)
+        plt.axhline(0)
+        plt.legend(loc = 'best', fontsize = 5)
+        plt.ylim(-0.1, 0.1)
+        plt.xlabel("Wavelength", size = 10)
+        plt.ylabel("-2.5*log$_{10}$ (new/original)", size = 10)
+        plt.xticks(size = 8)
+        plt.yticks(size = 8)
 plt.savefig("compare_with_init.pdf"*compare_with_init + "compare_runs.pdf"*(1 - compare_with_init), bbox_inches = 'tight')
 plt.close()

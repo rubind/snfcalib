@@ -15,6 +15,7 @@ import commands
 import sys
 import argparse
 from scipy.interpolate import interp1d
+from FileRead import readcol
 
 
 def NMAD(vals):
@@ -86,6 +87,9 @@ parser.add_argument("--fitxy", help="Fit for XY", type=int, default = 0)
 parser.add_argument("--fitseeing", help="Fit for Seeing", type=int, default = 0)
 parser.add_argument("--fitsflux", help="Fit for SfLUX", type=int, default = 0)
 parser.add_argument("--stan", help="Stan File Location, NOTE: Bypasses other flags!", type=str, default = None)
+parser.add_argument("--atmpop", help="Model atmopshere population distribution", type=int, default=1)
+parser.add_argument("--atmlim", help="Min atmospheric extinction/airmass", type=float, default=0)
+
 
 opts = parser.parse_args()
 
@@ -117,12 +121,14 @@ for key in aux_info["standard_names"]:
 if 1:
     stan_data = deepcopy(orig_stan_data)
     stan_data["uncertainty_model"] = opts.uncmod
+    stan_data["hierch_atm"] = opts.atmpop
+    stan_data["atmlim"] = opts.atmlim
     stan_data["fit_for_flat"] = opts.fitflat
     stan_data["fit_for_night_slope"] = opts.fitnight
 
-    stan_data["obs_exptime_cat"] = [int(exptime > 2) for exptime in aux_info["EXPTPIPE"]]
+    stan_data["obs_exptime_cat"] = [int(exptime > 12.5) for exptime in aux_info["EFFTIME"]]
 
-    stan_data["obs_exptime"] = array(aux_info["EXPTPIPE"])
+    stan_data["obs_exptime"] = array(aux_info["EFFTIME"])
     stan_data["n_exptime_cat"] = 2
 
     stan_data["fit_for_seeing"] = opts.fitseeing
@@ -132,6 +138,12 @@ if 1:
     for key in ["obs_fluxes", "obs_errs", "obs_fundstandard"]:
         stan_data[key] = array(stan_data[key])[:,ind]
 
+
+    [shutter_HAs, shutter_meas] = readcol("../latency_all_points.dat", 'ff')
+    shutter_HAs /= 6. # Maximum is 6 hours or 90 degrees
+    stan_data["n_shutter"] = len(shutter_HAs)
+    stan_data["shutter_HAs"] = shutter_HAs
+    stan_data["shutter_meas"] = shutter_meas
 
     print stan_data["obs_fluxes"].shape
     low_SN_inds = where((stan_data["obs_fluxes"] < stan_data["obs_errs"]*19.)*(stan_data["obs_fluxes"] != 0))

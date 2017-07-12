@@ -72,8 +72,8 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings):
             the_scale = 1.
 
         if SNIFS_in_counts:
-            fluxes[-len(f[0].data):] = (f[0].data*the_scale)/f[0].header["EXPTPIPE"]
-            weights[-len(f[0].data):] = f[0].header["EXPTPIPE"]**2. / (f[1].data*the_scale**2.)
+            fluxes[-len(f[0].data):] = (f[0].data*the_scale) #/f[0].header["EXPTPIPE"]
+            weights[-len(f[0].data):] = 1./ (f[1].data*the_scale**2.) #f[0].header["EXPTPIPE"]**2. / (f[1].data*the_scale**2.)
         else:
             fluxes[-len(f[0].data):] = f[0].data*the_scale
             weights[-len(f[0].data):] = 1. / (f[1].data*the_scale**2.)
@@ -88,8 +88,8 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings):
             the_scale = 1.
 
         if SNIFS_in_counts:    
-            fluxes[:len(f[0].data)] = (f[0].data*the_scale)/f[0].header["EXPTPIPE"]
-            weights[:len(f[0].data)] = f[0].header["EXPTPIPE"]**2. / (f[1].data*the_scale**2.)
+            fluxes[:len(f[0].data)] = (f[0].data*the_scale) #/f[0].header["EXPTPIPE"]
+            weights[:len(f[0].data)] = 1./ (f[1].data*the_scale**2.) #f[0].header["EXPTPIPE"]**2. / (f[1].data*the_scale**2.)
         else:
             fluxes[:len(f[0].data)] = f[0].data*the_scale
             weights[:len(f[0].data)] = 1. /(f[1].data*the_scale**2.)
@@ -179,7 +179,7 @@ def select_nights_and_files(settings):
     print "Reading targets from fits files..."
     possible_inputs["targets"] = []
     possible_inputs["airmasses"] = []
-    header_keys = ["ALTITUDE", "AZIMUTH", "JD", "HA", "EXPTPIPE",
+    header_keys = ["ALTITUDE", "AZIMUTH", "JD", "HA", "EFFTIME",#"EXPTPIPE",
                    "ES_CHI2_B", "ES_CHI2_R", "ES_PARAN_B", "ES_PARAN_R",
                    "ES_XC_B", "ES_XC_R", "ES_YC_B", "ES_YC_R",
                    "ES_XY_B", "ES_XY_R", "ES_E0_B", "ES_E0_R",
@@ -194,13 +194,15 @@ def select_nights_and_files(settings):
     red_lambs = None
     blue_lambs = None
 
+
     for i in range(len(possible_inputs["red_files"])):
 
         if possible_inputs["red_files"][i] != None:
             # If red file found, load target from that
             f = pyfits.open(possible_inputs["red_files"][i])
             possible_inputs["targets"].append(f[0].header["OBJECT"])
-            possible_inputs["airmasses"].append(f[0].header["ES_AIRM"])
+            
+            possible_inputs["airmasses"].append(f[0].header[settings["airmass_key"][0]])
 
             for key in header_keys:
                 if key[-2:] != "_B" and key[-2:] != "_R":
@@ -209,7 +211,7 @@ def select_nights_and_files(settings):
         else:
             f = pyfits.open(possible_inputs["blue_files"][i])
             possible_inputs["targets"].append(f[0].header["OBJECT"])
-            possible_inputs["airmasses"].append(f[0].header["ES_AIRM"])
+            possible_inputs["airmasses"].append(f[0].header[settings["airmass_key"][0]])
 
             for key in header_keys:
                 if key[-2:] != "_B" and key[-2:] != "_R":
@@ -304,7 +306,7 @@ def select_nights_and_files(settings):
                 if possible_inputs[ parname[j] ][i] != None:
                     if (possible_inputs[ parname[j] ][i] < minval[j]) or (possible_inputs[ parname[j] ][i] > maxval[j]):
                         # Falls in bad range!
-                        if (possible_inputs["EXPTPIPE"][i] > 2.5 and shortlong[j].count("L")) or (possible_inputs["EXPTPIPE"][i] <= 2.5 and shortlong[j].count("S")):
+                        if (possible_inputs["EFFTIME"][i] > 12.5 and shortlong[j].count("L")) or (possible_inputs["EFFTIME"][i] <= 12.5 and shortlong[j].count("S")):
                             # Bad range + expsoure time!
                             
                             if redblue[j].count("B"):
@@ -383,7 +385,10 @@ def select_nights_and_files(settings):
         this_night_red = [item for item in this_night_red if item != None]
         this_night_blue = [item for item in this_night_blue if item != None]
 
-        if (len(this_night_red) > 1) and (len(this_night_blue) > 1):
+        dairmass = max(possible_inputs["airmasses"][inds]) - min(possible_inputs["airmasses"][inds])
+        is_this_a_good_night = [len(this_night_red) >= settings["min_obs_per_night"][0], len(this_night_blue) >= settings["min_obs_per_night"][0], dairmass >= settings["min_airmass_range"][0]]
+
+        if all(is_this_a_good_night):
             print "Found useful night ", night
             aux_info["night_names"].append(night)
 
@@ -400,7 +405,7 @@ def select_nights_and_files(settings):
 
             stan_data["n_night"] += 1
         else:
-            print "Not enough data for night ", night, possible_inputs["red_files"][inds], possible_inputs["blue_files"][inds]
+            print "Not enough data for night ", night, possible_inputs["red_files"][inds], possible_inputs["blue_files"][inds], len(this_night_red), len(this_night_blue), dairmass, is_this_a_good_night
 
     for key in header_keys:
         assert len(aux_info[key]) == len(stan_data["obs_airmasses"])
@@ -687,3 +692,23 @@ def get_xy_lambda(lamb, zenith_angle, parallactic_angle, x0, y0, lref = 5000., s
 
     return x, y
 
+def get_xy_lambda_hack(lamb, zenith_angle, parallactic_angle, x0, y0, lref = 5000., spaxnotarcsec = 1, options = None):
+    RAD2ARC = 206264.80624709636
+    deg_to_rad = 180./pi
+
+    get_scale = RAD2ARC * (refractiveIndex(lamb)**-2. -  refractiveIndex(lref)**-2.) * 0.5
+
+    if spaxnotarcsec:
+        get_scale /= 0.43
+
+    dz = tan(zenith_angle/deg_to_rad) * get_scale
+
+    assert all([(item == -1 or item == 1) for item in options])
+    if options[0] == 1:
+        x = x0 + options[1] * dz * sin(parallactic_angle/deg_to_rad)
+        y = y0 + options[2] * dz * cos(parallactic_angle/deg_to_rad)
+    else:
+        x = x0 + options[1] * dz * cos(parallactic_angle/deg_to_rad)
+        y = y0 + options[2] * dz * sin(parallactic_angle/deg_to_rad)
+
+    return x, y
