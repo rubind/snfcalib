@@ -63,7 +63,7 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings, blue_l
     fluxes = zeros([nlamb], dtype=float64)
     weights = zeros([nlamb], dtype=float64)
 
-    if the_file2 != None:
+    if not isNone(the_file2):
         f = pyfits.open(the_file2)
 
         if settings["fix_XY"]:
@@ -94,7 +94,7 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings, blue_l
         f.close()
 
         
-    if the_file4 != None:
+    if not isNone(the_file4):
         f = pyfits.open(the_file4)
         
         if settings["fix_XY"]:
@@ -161,7 +161,7 @@ print isNone(array([None, 1]))
 
 
 def select_nights_and_files(settings):
-    if settings["bad_list_file"] != None:
+    if not isNone(settings["bad_list_file"]):
         print "Reading bad_list_file"
         assert os.path.isfile(settings["bad_list_file"]), settings["bad_list_file"] + " doesn't exist!"
         bad_fits_files = readcol(settings["bad_list_file"], 'a')[0]
@@ -248,7 +248,7 @@ def select_nights_and_files(settings):
 
     for i in range(len(possible_inputs["red_files"])):
 
-        if possible_inputs["red_files"][i] != None:
+        if not isNone(possible_inputs["red_files"][i]):
             # If red file found, load target from that
             f = pyfits.open(possible_inputs["red_files"][i])
             possible_inputs["targets"].append(f[0].header["OBJECT"])
@@ -272,27 +272,27 @@ def select_nights_and_files(settings):
 
         # Load and check wavelengths
 
-        if possible_inputs["red_files"][i] != None:
+        if not isNone(possible_inputs["red_files"][i]):
             f = pyfits.open(possible_inputs["red_files"][i])
             crval = f[0].header["CRVAL1"]
             cdelt = f[0].header["CDELT1"]
             lambs = crval + cdelt*arange(float(len(f[0].data)))
-            assert all(red_lambs == lambs) or (red_lambs == None), "red_lambs weird! " + possible_inputs["red_files"][i]
+            assert all(red_lambs == lambs) or isNone(red_lambs), "red_lambs weird! " + possible_inputs["red_files"][i]
             red_lambs = lambs
             f.close()
 
-        if possible_inputs["blue_files"][i] != None:
+        if not isNone(possible_inputs["blue_files"][i]):
             f = pyfits.open(possible_inputs["blue_files"][i])
             crval = f[0].header["CRVAL1"]
             cdelt = f[0].header["CDELT1"]
             lambs = crval + cdelt*arange(float(len(f[0].data)))
-            assert all(blue_lambs == lambs) or (blue_lambs == None), "blue_lambs weird! " + possible_inputs["blue_files"][i]
+            assert all(blue_lambs == lambs) or isNone(blue_lambs), "blue_lambs weird! " + possible_inputs["blue_files"][i]
             blue_lambs = lambs
             f.close()
         
         # Now, load header_keys for both _B and _R
 
-        if possible_inputs["red_files"][i] != None:
+        if not isNone(possible_inputs["red_files"][i]):
             f = pyfits.open(possible_inputs["red_files"][i])
             for key in header_keys:
                 if key[-2:] == "_R":
@@ -303,7 +303,7 @@ def select_nights_and_files(settings):
                 if key[-2:] == "_R":
                     possible_inputs[key].append(None)
 
-        if possible_inputs["blue_files"][i] != None:
+        if not isNone(possible_inputs["blue_files"][i]):
             f = pyfits.open(possible_inputs["blue_files"][i])
             for key in header_keys:
                 if key[-2:] == "_B":
@@ -348,13 +348,13 @@ def select_nights_and_files(settings):
        
 
     print "Filtering based on ES parameters?"
-    if settings["cuts_to_apply"] != None:
+    if settings["cuts_to_apply"] != [None]:
         print "Filtering based on ES parameters... files now", len(possible_inputs["red_files"])
         [parname, minval, maxval, shortlong, redblue] = readcol(settings["cuts_to_apply"][0], 'affaa')
         
         for i in range(len(possible_inputs["targets"])):
             for j in range(len(parname)):
-                if possible_inputs[ parname[j] ][i] != None:
+                if not isNone(possible_inputs[ parname[j] ][i]):
                     if (possible_inputs[ parname[j] ][i] < minval[j]) or (possible_inputs[ parname[j] ][i] > maxval[j]):
                         # Falls in bad range!
                         if (possible_inputs["EFFTIME"][i] > 12.5 and shortlong[j].count("L")) or (possible_inputs["EFFTIME"][i] <= 12.5 and shortlong[j].count("S")):
@@ -369,7 +369,7 @@ def select_nights_and_files(settings):
                             
         good_mask = []
         for i in range(len(possible_inputs["red_files"])):
-            if (possible_inputs["red_files"][i] != None) or (possible_inputs["blue_files"][i] != None):
+            if (not isNone(possible_inputs["red_files"][i])) or (not isNone(possible_inputs["blue_files"][i])):
                 good_mask.append(1)
             else:
                 good_mask.append(0)
@@ -388,8 +388,8 @@ def select_nights_and_files(settings):
         these_red = possible_inputs["red_files"][inds]
         these_blue = possible_inputs["blue_files"][inds]
 
-        these_red = [item for item in these_red if item != None]
-        these_blue = [item for item in these_blue if item != None]
+        these_red = [item for item in these_red if not isNone(item)]
+        these_blue = [item for item in these_blue if not isNone(item)]
 
         print len(these_blue), len(these_red), " blue/red found"
 
@@ -418,7 +418,7 @@ def select_nights_and_files(settings):
 
 
     for i in range(len(possible_inputs["red_files"])):
-        assert (possible_inputs["red_files"][i] != None) or (possible_inputs["blue_files"][i] != None), "None for " + str(i)
+        assert (not isNone(possible_inputs["red_files"][i])) or (not isNone(possible_inputs["blue_files"][i])), "None for " + str(i)
 
     # Outputs
     aux_info = {"night_names": [], "red_files": [], "blue_files": [], "obs_standard_names": [],
@@ -435,8 +435,8 @@ def select_nights_and_files(settings):
         this_night_red = possible_inputs["red_files"][inds]
         this_night_blue = possible_inputs["blue_files"][inds]
 
-        this_night_red = [item for item in this_night_red if item != None]
-        this_night_blue = [item for item in this_night_blue if item != None]
+        this_night_red = [item for item in this_night_red if not isNone(item)]
+        this_night_blue = [item for item in this_night_blue if not isNone(item)]
 
         dairmass = max(possible_inputs["airmasses"][inds]) - min(possible_inputs["airmasses"][inds])
         is_this_a_good_night = [len(this_night_red) >= settings["min_obs_per_night"][0], len(this_night_blue) >= settings["min_obs_per_night"][0], dairmass >= settings["min_airmass_range"][0]]
@@ -455,7 +455,6 @@ def select_nights_and_files(settings):
 
                 aux_info["blue_files"].append(possible_inputs["blue_files"][ind])
                 aux_info["red_files"].append(possible_inputs["red_files"][ind])
-                assert (possible_inputs["red_files"][ind] != None) or (possible_inputs["blue_files"][ind] != None), "None for " + str(ind)
 
             stan_data["n_night"] += 1
         else:
