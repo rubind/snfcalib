@@ -76,16 +76,11 @@ def read_pickle(pfl):
     print "Loading ", pfl
     fit_results = pickle.load(open(pfl, "rb" ) )
 
-
-    return  dict(the_model = median(fit_results["the_model"], axis = 0),
-                 atm_k_0 = median(fit_results["atm_k_0"], axis = 0),
-                 atm_k_sig = median(fit_results["atm_k_sig"], axis = 0),
-                 atm_k_50 = scoreatpercentile(median(fit_results["atm_k"], axis = 0), 50),
-                 atm_k_16 = scoreatpercentile(median(fit_results["atm_k"], axis = 0), 15.8655),
-                 atm_k_84 = scoreatpercentile(median(fit_results["atm_k"], axis = 0), 84.1345),
-                 est_calibs = median(fit_results["est_calibs"], axis = 0),
-                 shutter_time = median(fit_results["shutter_time"], axis = 0)
-                 )
+    summary = {}
+    for key in fit_results:
+        summary[key] = scoreatpercentile(fit_results[key], [50, 15.8655, 84.1345], axis = 0)
+    
+    return summary
 
 
 reread = int(sys.argv[1])
@@ -147,42 +142,29 @@ if reread:
     pool = mp.Pool(processes = thread_count)
     combined = pool.map(read_pickle, mono_pickles)
     print "combined[0]", combined[0]
+    
+    for key in combined[0]:
+        print key, combined[0][key].shape
 
-    all_wave_model = [item["the_model"] for item in combined]
-    all_wave_atm_k_0 = array([item["atm_k_0"] for item in combined])
-    all_wave_atm_k_sig = array([item["atm_k_sig"] for item in combined])
-    est_calibs = array([item["est_calibs"] for item in combined])
-    all_wave_atm_k_50 = array([item["atm_k_50"] for item in combined])
-    all_wave_atm_k_16 = array([item["atm_k_16"] for item in combined])
-    all_wave_atm_k_84 = array([item["atm_k_84"] for item in combined])
-    shutter_time = array([item["shutter_time"] for item in combined])
+    combined_merged = {}
+    for i in range(len(combined)):
+        for key in combined[0]:
+            is_1D = len(combined[i][key].shape) == 1
+            if combined_merged.has_key(key):
+                combined_merged[key] = concatenate((combined_merged[key], [combined[i][key]]))
+            else:
+                combined_merged[key] = [combined[i][key]]
 
-    all_wave_model = transpose(array(all_wave_model))
-
-    all_wave_resid = all_wave_data - all_wave_model
-    save_img(all_wave_resid, "all_wave_resid.fits")
-    save_img(est_calibs, "est_calibs.fits")
-    save_img(shutter_time, "shutter_time.fits")
-
-    writecol("all_wave_atm.txt", [all_wave_atm_k_0, all_wave_atm_k_sig, all_wave_atm_k_16, all_wave_atm_k_50, all_wave_atm_k_84])
     
 
+    for key in combined_merged:
+        print key, combined_merged[key].shape
+    
+    pickle.dump(combined_merged, open("combined_merged.pickle", 'wb'))
 else:
-    f = pyfits.open("all_wave_resid.fits")
-    all_wave_resid = f[0].data
-    f.close()
+    combined_merged = pickle.load(open("combined_merged.pickle", 'rb'))
 
-    f = pyfits.open("est_calibs.fits")
-    est_calibs = f[0].data
-    f.close()
-
-    f = pyfits.open("shutter_time.fits")
-    shutter_time = f[0].data
-    f.close()
-    
-    [all_wave_atm_k_0, all_wave_atm_k_sig, all_wave_atm_k_16, all_wave_atm_k_50, all_wave_atm_k_84] = readcol("all_wave_atm.txt", 'ff,fff')
-
-
+all_wave_resid = all_wave_data - transpose(combined_merged["the_model"][:,0])
 
 
 save_img(all_wave_model, "all_wave_model.fits")
@@ -191,14 +173,15 @@ save_img(all_wave_data, "all_wave_data.fits")
 
 plt.figure()
 plotHA = linspace(-1, 1, 100)
+shutter_time = combined_merged["shutter_time"]
 for i in range(len(shutter_time)):
-    plt.plot(plotHA, shutter_time[i][0] + shutter_time[i][1]*plotHA + shutter_time[i][2]*plotHA**2. + shutter_time[i][3]*plotHA**3., color = val_to_rgb(scaled_waves[i]), alpha = 0.2)
+    plt.plot(plotHA, shutter_time[i][0][0] + shutter_time[i][0][1]*plotHA + shutter_time[i][0][2]*plotHA**2. + shutter_time[i][0][3]*plotHA**3., color = val_to_rgb(scaled_waves[i]), alpha = 0.2)
 plt.ylabel("Adjustment to Exposure Time")
 plt.xlabel("HA")
 plt.savefig("shutter.pdf", bbox_inches = 'tight')
 plt.close()
 
-
+"""
 plt.figure(figsize = (8, 12))
 plt.subplot(2,1,1)
 plt.fill_between(waves, all_wave_atm_k_0 - all_wave_atm_k_sig, all_wave_atm_k_0 + all_wave_atm_k_sig, alpha = 0.5, label = "Monochromatic Fit Hyperparam", linewidth = 0, color = 'b')
@@ -223,13 +206,13 @@ plt.ylabel("Atmosphere Model (mag/airmass) Residual")
 
 plt.savefig("atm_model.pdf", bbox_inches = 'tight')
 plt.close()
+"""
 
-
-print "est_calibs", est_calibs.shape
+print "est_calibs", combined_merged["est_calibs"].shape
 
 plt.figure()
-for i in range(len(est_calibs)):
-    plt.plot(est_calibs[i], color = val_to_rgb(scaled_waves[i]))
+for i in range(len(combined_merged["est_calibs"])):
+    plt.plot(combined_merged["est_calibs"][i][0], color = val_to_rgb(scaled_waves[i]))
     
 
 plt.xlabel("Night Index")
@@ -238,16 +221,16 @@ plt.savefig("est_calib_vs_time.pdf", bbox_inches = 'tight')
 plt.close()
 
 f = open("calib_table.txt", 'w')
-for i in range(len(est_calibs[0])):
+for i in range(len(aux_info["night_names"])):
     if i == 0:
         f.write("#Night\t")
-        for j in range(len(est_calibs))[::6]:
+        for j in range(len(waves))[::6]:
             f.write("wv=%.2f\t" % waves[j])
         f.write('\n')
 
     f.write(aux_info["night_names"][i] + '\t')
-    for j in range(len(est_calibs))[::6]:
-        f.write("%.3f\t" % est_calibs[j,i])
+    for j in range(len(waves))[::6]:
+        f.write("%.3f\t" % combined_merged["est_calibs"][j,0,i])
     f.write('\n')
 f.close()
 
