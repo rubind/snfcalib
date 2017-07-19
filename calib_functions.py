@@ -58,7 +58,7 @@ def read_file(the_file, columns_or_keys, wavelengths, norm=1):
     return interpfn(wavelengths)
 
 
-def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings):
+def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings, blue_lambs, red_lambs):
     
     fluxes = zeros([nlamb], dtype=float64)
     weights = zeros([nlamb], dtype=float64)
@@ -77,8 +77,23 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings):
         else:
             fluxes[-len(f[0].data):] = f[0].data*the_scale
             weights[-len(f[0].data):] = 1. / (f[1].data*the_scale**2.)
+        
+        zenith_angle = 90. - f[0].header["ALTITUDE"]
+        parallactic_angle = f[0].header["ES_PARAN"]
+        xc = f[0].header["ES_XC"]
+        yc = f[0].header["ES_YC"]
+
+        for i in range(len(red_lambs)):
+            xclamb, yclamb = get_xy_lambda(red_lambs[i], zenith_angle = zenith_angle, parallactic_angle = parallactic_angle, x0 = xc, y0 = yc)
+            if (abs(xclamb) <= settings["max_centroid"][0]) and (abs(yclamb) <= settings["max_centroid"][0]):
+                pass
+            else:
+                fluxes[len(blue_lambs) + i] = 0.
+                weights[len(blue_lambs) + i] = 0.
+
         f.close()
 
+        
     if the_file4 != None:
         f = pyfits.open(the_file4)
         
@@ -94,7 +109,23 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings):
             fluxes[:len(f[0].data)] = f[0].data*the_scale
             weights[:len(f[0].data)] = 1. /(f[1].data*the_scale**2.)
 
+            
+        zenith_angle = 90. - f[0].header["ALTITUDE"]
+        parallactic_angle = f[0].header["ES_PARAN"]
+        xc = f[0].header["ES_XC"]
+        yc = f[0].header["ES_YC"]
+
+        for i in range(len(blue_lambs)):
+            xclamb, yclamb = get_xy_lambda(blue_lambs[i], zenith_angle = zenith_angle, parallactic_angle = parallactic_angle, x0 = xc, y0 = yc)
+            if (abs(xclamb) <= settings["max_centroid"][0]) and (abs(yclamb) <= settings["max_centroid"][0]):
+                pass
+            else:
+                fluxes[i] = 0.
+                weights[i] = 0.
+
+
         f.close()
+
 
     return fluxes, weights
 
@@ -482,7 +513,7 @@ def read_data():
     for blue_file, red_file, standard_name, HA in zip(aux_info["blue_files"], aux_info["red_files"], aux_info["obs_standard_names"], aux_info["HA"]):
         print "Reading ", obs_count, blue_file, red_file, HA
         #snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb)
-        flux, weight = read_snf_fits(the_file2 = red_file, the_file4 = blue_file, SNIFS_in_counts = settings["SNIFS_in_counts"], nlamb = stan_data["n_lamb"], settings = settings)
+        flux, weight = read_snf_fits(the_file2 = red_file, the_file4 = blue_file, SNIFS_in_counts = settings["SNIFS_in_counts"], nlamb = stan_data["n_lamb"], settings = settings, blue_lambs = aux_info["blue_lambs"], red_lambs = aux_info["red_lambs"])
 
         stan_data["obs_fluxes"].append(flux)
         weights.append(weight/(1. + weight*(flux*settings["uncertainty_floor"])**2.)

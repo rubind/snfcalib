@@ -89,6 +89,7 @@ parser.add_argument("--fitsflux", help="Fit for SfLUX", type=int, default = 0)
 parser.add_argument("--stan", help="Stan File Location, NOTE: Bypasses other flags!", type=str, default = None)
 parser.add_argument("--atmpop", help="Model atmopshere population distribution", type=int, default=1)
 parser.add_argument("--atmlim", help="Min atmospheric extinction/airmass", type=float, default=0)
+parser.add_argument("--nseason", help="Number of seasons for atmosphere", type=int, default=1)
 
 
 opts = parser.parse_args()
@@ -108,7 +109,6 @@ commands.getoutput("mkdir pickle_files")
 seeing_R_basis = get_seeing_basis()
 XY_B_basis = get_XY_basis()
 SFLUX_B_basis = get_SFLUX_basis()
-
 
 wvals = []
 standard_measures = {}
@@ -137,9 +137,7 @@ if 1:
 
     for key in ["obs_fluxes", "obs_errs", "obs_fundstandard"]:
         stan_data[key] = array(stan_data[key])[:,ind]
-
-
-
+    
     print stan_data["obs_fluxes"].shape
     low_SN_inds = where((stan_data["obs_fluxes"] < stan_data["obs_errs"]*19.)*(stan_data["obs_fluxes"] != 0))
     if len(low_SN_inds[0]) > 0:
@@ -171,23 +169,32 @@ if 1:
     scaled_seeing = []
     scaled_XY = []
     scaled_SFLUX = []
+
+
     for i in range(len(aux_info["ES_XY_B"])):
-        tmp = [item(aux_info["SEEING_R"][i]) for item in seeing_R_basis]
-        for j in range(len(tmp)):
-            if isnan(tmp[j]):
-                tmp[j] = 0
+
+        tmp = []
+        for j in range(len(seeing_R_basis)):
+            if aux_info["SEEING_R"][i] != None:
+                tmp.append(aux_info["SEEING_R"][i])
+            else:
+                tmp.append(0.)
         scaled_seeing.append(tmp)
 
-        tmp = [item(aux_info["ES_XY_B"][i]) for item in XY_B_basis]
-        for j in range(len(tmp)):
-            if isnan(tmp[j]):
-                tmp[j] = 0
+        tmp = []
+        for j in range(len(XY_B_basis)):
+            if aux_info["ES_XY_B"][i] != None:
+                tmp.append(aux_info["ES_XY_B"][i])
+            else:
+                tmp.append(0.)
         scaled_XY.append(tmp)
 
-        tmp = [item(aux_info["ES_SFLUX_B"][i]) for item in SFLUX_B_basis]
-        for j in range(len(tmp)):
-            if isnan(tmp[j]):
-                tmp[j] = 0
+        tmp = []
+        for j in range(len(SFLUX_B_basis)):
+            if aux_info["ES_SFLUX_B"][i] != None:
+                tmp.append(aux_info["ES_SFLUX_B"][i])
+            else:
+                tmp.append(0.)
         scaled_SFLUX.append(tmp)
 
 
@@ -200,14 +207,41 @@ if 1:
 
 
     JD_wrt_mid = []
+ 
     for i in range(stan_data["n_obs"]):
         night_inds = where(array(stan_data["obs_nights"]) == stan_data["obs_nights"][i])
         JD_night = array(aux_info["JD"])[night_inds]
         JD_night = mean(JD_night)
-        JD_wrt_mid.append(aux_info["JD"][i] - JD_night)
 
+        JD_wrt_mid.append(aux_info["JD"][i] - JD_night)
+    
     stan_data["JD_wrt_mid"] = JD_wrt_mid
     print "JD_wrt_mid", JD_wrt_mid
+
+    obs_seasons = []
+    for i in range(stan_data["n_night"]):
+        night_inds = where(array(stan_data["obs_nights"]) == i)
+        JD_night = array(aux_info["JD"])[night_inds]
+        JD_night = mean(JD_night)
+
+        obs_seasons.append(array(floor(
+                    ((JD_night - 2453371.5)/365.2422 % 1.)*opts.nseason
+                    ), dtype=int16))
+        
+
+    stan_data["n_season"] = opts.nseason
+
+    stan_data["obs_seasons"] = array(obs_seasons)
+    stan_data["obs_seasons"] -= stan_data["obs_seasons"].min() # Just in case no Winter data!
+
+    print 'list(stan_data["obs_seasons"])', list(stan_data["obs_seasons"]), len(stan_data["obs_seasons"])
+
+    [B12_x, B12_y, NA, NA, NA, B12_aero] = readcol("../atmosphere/atmosphericExtinction.txt", 'ff,fff,f')
+    B12_fn = interp1d(B12_x, B12_y, kind = 'linear')
+    stan_data["B12_atm_k"] = B12_fn(stan_data["lambs"][ind])
+    B12_fn = interp1d(B12_x, B12_y - B12_aero, kind = 'linear')
+    stan_data["B12_atm_k_noaero"] = B12_fn(stan_data["lambs"][ind])
+
 
     if opts.stan == None:
         stanfl = "../stan_mono.txt"

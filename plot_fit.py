@@ -7,13 +7,10 @@ from FileRead import readcol
 import sys
 from scipy.interpolate import interp1d
 
-def get_mag_diff(x1, y1, x2, y2, filt):
+def get_mag_diff(x, y, filt):
     ilambs = linspace(filt[0], filt[1], 1000.)
-    ifn1 = interp1d(x1, y1, kind = 'linear')
-    ifn2 = interp1d(x2, y2, kind = 'linear')
-
-    return -2.5*log10((ifn1(ilambs)*ilambs).sum()/(ifn2(ilambs)*ilambs).sum()
-                      )
+    ifn = interp1d(x, y, kind = 'linear', bounds_error = False)
+    return mean(ifn(ilambs))
 
 compare_with_init = int(sys.argv[1])
 
@@ -42,6 +39,7 @@ clrs = ['b', 'r', 'g', 'k', 'orange', 'c', 'gray', 'm', 'brown']
 
 plt.figure(figsize = (10, stan_data["n_standard"]*4))
 
+mag_diffs = [[], [], [], [], []]
 
 for fl, clr in zip(sys.argv[2:], clrs):
     standard_diffs = {}
@@ -79,6 +77,12 @@ for fl, clr in zip(sys.argv[2:], clrs):
         plt.fill_between(x, -2.5*log10(y/orig) - (2.5/log(10.))*dy/y, -2.5*log10(y/orig) + (2.5/log(10.))*dy/y, color = clr, alpha = 0.5, linewidth = 0,
                          label = the_label, zorder = random.random()
         )
+       
+        if len(y) > 1:
+            for j in range(len(filts)):
+                mag_diffs[j].append(get_mag_diff(x, -2.5*log10(y/orig), filts[j]))
+
+
         plt.title(aux_info["standard_names"][i], size = 10)
         plt.axhline(0)
         plt.legend(loc = 'best', fontsize = 5)
@@ -89,3 +93,8 @@ for fl, clr in zip(sys.argv[2:], clrs):
         plt.yticks(size = 8)
 plt.savefig("compare_with_init.pdf"*compare_with_init + "compare_runs.pdf"*(1 - compare_with_init), bbox_inches = 'tight')
 plt.close()
+
+for j in range(len(mag_diffs)):
+    print j, median(mag_diffs[j]), mean(mag_diffs[j]), std(mag_diffs[j], ddof=1)
+
+

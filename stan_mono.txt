@@ -4,6 +4,7 @@ data {
     int <lower=1> n_standard;
     int <lower=1> n_calibcoeff;
     int <lower=1> n_exptime_cat;
+    int <lower=1> n_season;
 
     int <lower=1> n_fundstandard;
     int <lower=0> fund_stand_inds[n_fundstandard];
@@ -14,6 +15,7 @@ data {
     int <lower=0> obs_exptime_cat[n_obs]; // e.g., 0 -> 1s, 1 -> 150s, ...
     vector [n_obs] obs_exptime; // e.g., [1, 150, ...]
     real <lower=0> obs_airmasses[n_obs];
+    int <lower=0> obs_seasons [n_night];
 
     real obs_fluxes[n_obs];
     real obs_errs[n_obs];
@@ -66,8 +68,8 @@ parameters {
     real <lower = 0, upper = 0.1> sigma_d_calib_d_JD;
 
     vector <lower = atmlim> [n_night] atm_k;
-    real atm_k_0;
-    real <lower = 0, upper = 0.2> atm_k_sig;
+    vector [n_season] atm_k_0;
+    vector <lower = 0, upper = 0.2> [n_season] atm_k_sig;
 
     vector [4] shutter_time; // 3rd-order polynomial in HA
 
@@ -179,10 +181,14 @@ model {
         atm_k ~ normal(0.2, 0.2);
     }
     if (hierch_atm == 1) {
-        atm_k ~ normal(atm_k_0, atm_k_sig);
+        for (i in 1:n_night) {
+            atm_k[i] ~ normal(atm_k_0[obs_seasons[i] + 1], atm_k_sig[obs_seasons[i] + 1]);
+        }
     }
     if (hierch_atm == 2) {
-        atm_k ~ cauchy(atm_k_0, atm_k_sig);
+        for (i in 1:n_night) {
+            atm_k[i] ~ cauchy(atm_k_0[obs_seasons[i] + 1], atm_k_sig[obs_seasons[i] + 1]);
+        }
     }
 
     atm_k_0 ~ normal(0.3, 0.3);
