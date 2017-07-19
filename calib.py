@@ -402,9 +402,7 @@ while 1 - all(isclose(last_est_standards, init["est_standards_par"])):
 
     init = deepcopy(fit)
 
-
     pickle.dump(fit, open("fit_output_iter=%03i.pickle" % iter_count, 'wb'))
     iter_count += 1
 
-    print init["est_standards_par"]
 
