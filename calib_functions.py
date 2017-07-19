@@ -342,10 +342,10 @@ def select_nights_and_files(settings):
                             
                             if redblue[j].count("B"):
                                 possible_inputs["blue_files"][i] = None
-
+                            
                             if redblue[j].count("R"):
                                 possible_inputs["red_files"][i] = None
-
+                            
                             
         good_mask = []
         for i in range(len(possible_inputs["red_files"])):
@@ -396,7 +396,8 @@ def select_nights_and_files(settings):
         possible_inputs[key] = array(possible_inputs[key][inds])
         assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key]))
 
-    
+    for i in range(len(possible_inputs["red_files"])):
+        assert (possible_inputs["red_files"][i] != None) or (possible_inputs["blue_files"][i] != None), "None for ", i
 
     # Outputs
     aux_info = {"night_names": [], "red_files": [], "blue_files": [], "obs_standard_names": [],
