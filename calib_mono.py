@@ -139,11 +139,6 @@ if 1:
         stan_data[key] = array(stan_data[key])[:,ind]
 
 
-    [shutter_HAs, shutter_meas] = readcol("../latency_all_points.dat", 'ff')
-    shutter_HAs /= 6. # Maximum is 6 hours or 90 degrees
-    stan_data["n_shutter"] = len(shutter_HAs)
-    stan_data["shutter_HAs"] = shutter_HAs
-    stan_data["shutter_meas"] = shutter_meas
 
     print stan_data["obs_fluxes"].shape
     low_SN_inds = where((stan_data["obs_fluxes"] < stan_data["obs_errs"]*19.)*(stan_data["obs_fluxes"] != 0))
@@ -203,15 +198,6 @@ if 1:
 
     stan_data["obs_fundstandard"] = -2.5*log10(stan_data["obs_fundstandard"])
 
-    nonfund_stand_inds = []
-    j = 0
-    for i in range(stan_data["n_standard"] - stan_data["n_fundstandard"]):
-        while list(stan_data["fund_stand_inds"]).count(i+j) > 0:
-            j += 1
-        nonfund_stand_inds.append(i+j)
-    
-    stan_data["nonfund_stand_inds"] = nonfund_stand_inds
-    print stan_data["nonfund_stand_inds"], stan_data["fund_stand_inds"]
 
     JD_wrt_mid = []
     for i in range(stan_data["n_obs"]):
