@@ -139,6 +139,26 @@ def str_to_HA(thestr):
         parsed = thestr.split(":")
     return thesign*15.*(float(parsed[0]) + float(parsed[1])/60. + float(parsed[1])/3600.)
 
+def isNone(item):
+    if type(item) == str:
+        return item == "None"
+    try:
+        len(item)
+        haslength = 1
+    except:
+        haslength = 0
+    if haslength == 0:
+        return item == None
+    else:
+        return [(subitem == None) | (subitem == "None") for subitem in item]
+
+"""
+print isNone(None)
+print isNone("None")
+print isNone([None, "None", "1"])
+print isNone(array([None, 1]))
+"""
+
 
 def select_nights_and_files(settings):
     if settings["bad_list_file"] != None:
@@ -396,8 +416,9 @@ def select_nights_and_files(settings):
         possible_inputs[key] = array(possible_inputs[key][inds])
         assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key]))
 
+
     for i in range(len(possible_inputs["red_files"])):
-        assert (possible_inputs["red_files"][i] != None) or (possible_inputs["blue_files"][i] != None), "None for ", i
+        assert (possible_inputs["red_files"][i] != None) or (possible_inputs["blue_files"][i] != None), "None for " + str(i)
 
     # Outputs
     aux_info = {"night_names": [], "red_files": [], "blue_files": [], "obs_standard_names": [],
@@ -434,6 +455,7 @@ def select_nights_and_files(settings):
 
                 aux_info["blue_files"].append(possible_inputs["blue_files"][ind])
                 aux_info["red_files"].append(possible_inputs["red_files"][ind])
+                assert (possible_inputs["red_files"][ind] != None) or (possible_inputs["blue_files"][ind] != None), "None for " + str(ind)
 
             stan_data["n_night"] += 1
         else:
@@ -442,8 +464,11 @@ def select_nights_and_files(settings):
     for key in header_keys:
         assert len(aux_info[key]) == len(stan_data["obs_airmasses"])
 
+    print "Ready to read:"
     for i in range(len(aux_info["red_files"])):
         print aux_info["blue_files"][i], aux_info["red_files"][i], stan_data["obs_nights"][i], stan_data["obs_airmasses"][i], aux_info["obs_standard_names"][i]
+        
+
 
     return aux_info, stan_data
     
