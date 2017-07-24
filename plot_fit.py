@@ -91,6 +91,13 @@ for fl, clr in zip(sys.argv[2:], clrs):
         plt.ylabel("-2.5*log$_{10}$ (new/original)", size = 10)
         plt.xticks(size = 8)
         plt.yticks(size = 8)
+
+    for j in range(len(mag_diffs)):
+        print "Comparing",sys.argv[2],fl, "in", filtnames[j] +  ":"
+        print "Median=%.4f, Mean=%.4f, RMS=%.4f, Min=%.4f, Max=%.4f" % (
+            median(mag_diffs[j]), mean(mag_diffs[j]), std(mag_diffs[j], ddof=1), min(mag_diffs[j]), max(mag_diffs[j])
+            )
+
 plt.savefig("compare_with_init.pdf"*compare_with_init + "compare_runs.pdf"*(1 - compare_with_init), bbox_inches = 'tight')
 plt.close()
 

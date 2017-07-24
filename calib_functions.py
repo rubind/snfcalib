@@ -140,7 +140,8 @@ def str_to_HA(thestr):
     return thesign*15.*(float(parsed[0]) + float(parsed[1])/60. + float(parsed[1])/3600.)
 
 def isNone(item):
-    if type(item) == str:
+
+    if type(item) == str or type(item) == string_:
         return item == "None"
     try:
         len(item)
@@ -226,7 +227,7 @@ def select_nights_and_files(settings):
                 possible_inputs["blue_files"].append(None)
             possible_inputs["nights"].append(redfl.split("/")[-1].replace("spec_P", "")[:6])
 
-        
+    
     print "Reading targets from fits files..."
     possible_inputs["targets"] = []
     possible_inputs["airmasses"] = []
@@ -318,7 +319,6 @@ def select_nights_and_files(settings):
     print
 
 
-
     for key in possible_inputs:
         possible_inputs[key] = array(possible_inputs[key])
         assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key])) + str(possible_inputs[key])
@@ -380,6 +380,9 @@ def select_nights_and_files(settings):
 
         print "Files left ", len(possible_inputs["red_files"])
 
+ 
+
+
     for targ in unique(possible_inputs["targets"]):
         # After filtering is done
         inds = where(possible_inputs["targets"] == targ)
@@ -388,9 +391,11 @@ def select_nights_and_files(settings):
         these_red = possible_inputs["red_files"][inds]
         these_blue = possible_inputs["blue_files"][inds]
 
+        
         these_red = [item for item in these_red if not isNone(item)]
         these_blue = [item for item in these_blue if not isNone(item)]
 
+        
         print len(these_blue), len(these_red), " blue/red found"
 
         if len(these_blue) == 0 or len(these_red) == 0:
@@ -399,7 +404,6 @@ def select_nights_and_files(settings):
             inds = where(possible_inputs["targets"] != targ)
             for key in possible_inputs:
                 possible_inputs[key] = array(possible_inputs[key][inds])
-
 
 
 

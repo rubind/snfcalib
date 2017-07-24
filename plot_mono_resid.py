@@ -37,7 +37,7 @@ def bin_points(x, y, bins, robust):
     yvals = [[] for i in range(len(bins) - 1)]
 
     for j in range(len(bins) - 1):
-        inds = where((x >= bins[j])*(x < bins[j+1])*(1 - isnan(array(y))))
+        inds = where((x >= bins[j])*(x < bins[j+1])*(1 - isnan(array(y)))*(1 - isinf(array(y))))
         xvals[j] = array(x)[inds]
         yvals[j] = array(y)[inds]
 
@@ -85,6 +85,17 @@ def read_pickle(pfl):
 
 reread = int(sys.argv[1])
 skip = int(sys.argv[2])
+if len(sys.argv) >= 4 and sys.argv[3] == "-w":
+    lmin = float(sys.argv[4])
+    lmax = float(sys.argv[5])
+    del sys.argv[5]
+    del sys.argv[4]
+    del sys.argv[3]
+else:
+    lmin = -1000
+    lmax = 1000000
+
+print "lmin, lmax", lmin, lmax
 
 plot_resid_waves = [0, 760, 780]
 
@@ -375,7 +386,8 @@ for robust in [0, 1]:
             binx, biny, bindisp, bindy = bin_points(array(x)[shortinds], array(y)[shortinds], bins = the_bins, robust = robust)
 
             if robust:
-                max_abs_resid_short_key.append([abs(array(biny)).max(), key])
+                if len(biny) > 0:
+                    max_abs_resid_short_key.append([abs(array(biny)).max(), key])
 
             plt.plot(binx + random.normal(size = len(binx))*xscatter, biny, '.', color= the_color, label = the_label)
             for b in the_bins:

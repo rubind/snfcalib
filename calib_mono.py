@@ -127,8 +127,6 @@ if 1:
     stan_data["fit_for_night_slope"] = opts.fitnight
 
     stan_data["obs_exptime_cat"] = [int(exptime > 12.5) for exptime in aux_info["EFFTIME"]]
-
-    stan_data["obs_exptime"] = array(aux_info["EFFTIME"])
     stan_data["n_exptime_cat"] = 2
 
     stan_data["fit_for_seeing"] = opts.fitseeing
