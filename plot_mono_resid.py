@@ -82,6 +82,44 @@ def read_pickle(pfl):
     
     return summary
 
+def get_x_for_XCYC(xc_yc_hist):
+    x = []
+    for j in range(len(aux_info["ALTITUDE"])):
+        if i < len(aux_info["blue_lambs"])/skip:
+            if aux_info["blue_files"][j] == None:
+                x.append(None)
+            else:
+
+                lambx, lamby = get_xy_lambda(lamb = waves[i],
+                                             zenith_angle = 90. - aux_info["ALTITUDE"][j],
+                                             parallactic_angle = aux_info["ES_PARAN_B"][j],
+                                             x0 = aux_info["ES_XC_B"][j], y0 = aux_info["ES_YC_B"][j],
+                                             lref = 5000.)
+
+                if key == "XC":
+                    x.append(lambx)
+                else:
+                    x.append(lamby)
+
+        else:
+            if aux_info["red_files"][j] == None:
+                x.append(None)
+            else:
+                lambx, lamby = get_xy_lambda(lamb = waves[i],
+                                             zenith_angle = 90. - aux_info["ALTITUDE"][j],
+                                             parallactic_angle = aux_info["ES_PARAN_R"][j],
+                                             x0 = aux_info["ES_XC_R"][j], y0 = aux_info["ES_YC_R"][j],
+                                             lref = 5000.)
+                if key == "XC":
+                    x.append(lambx)
+                else:
+                    x.append(lamby)
+
+    good_inds = where(1 - equal(x, None))
+    x = array(x)[good_inds]
+    xc_yc_hist.extend(x)
+    return good_inds, x, xc_yc_hist
+
 
 reread = int(sys.argv[1])
 skip = int(sys.argv[2])
@@ -299,7 +337,9 @@ max_abs_resid_short_key = []
 max_abs_resid_long_key = []
 
 for robust in [0, 1]:
-    pdf = PdfPages("resid_vs_all_%s.pdf" % ("median"*robust + "mean"*(1 - robust)))
+    lamblabel = "_lmin=%.2f_lmax=%.2f" % (lmin, lmax)
+    lamblabel *= int(lmin > 0)
+    pdf = PdfPages("resid_vs_all_%s%s.pdf" % ("median"*robust + "mean"*(1 - robust), lamblabel))
 
            
     for key in keys_to_plot:
@@ -332,43 +372,12 @@ for robust in [0, 1]:
         plt.figure(1, figsize = (16*1.5**iter_count, 24))
 
         xc_yc_hist = []
-        for i in range(nwave):
+        plot_lambs = range(nwave)
+        plot_lambs = [item for item in plot_lambs if waves[item] >= lmin and waves[item] <= lmax]
+
+        for i in plot_lambs:
             if key == "XC" or key == "YC":
-                x = []
-                for j in range(len(aux_info["ALTITUDE"])):
-                    if i < len(aux_info["blue_lambs"]):
-                        if aux_info["blue_files"][j] == None:
-                            x.append(None)
-                        else:
-
-                            lambx, lamby = get_xy_lambda(lamb = waves[i],
-                                                         zenith_angle = 90. - aux_info["ALTITUDE"][j],
-                                                         parallactic_angle = aux_info["ES_PARAN_B"][j],
-                                                         x0 = aux_info["ES_XC_B"][j], y0 = aux_info["ES_YC_B"][j],
-                                                         lref = 5000.)
-                            
-                            if key == "XC":
-                                x.append(lambx)
-                            else:
-                                x.append(lamby)
-
-                    else:
-                        if aux_info["red_files"][j] == None:
-                            x.append(None)
-                        else:
-                            lambx, lamby = get_xy_lambda(lamb = waves[i],
-                                                         zenith_angle = 90. - aux_info["ALTITUDE"][j],
-                                                         parallactic_angle = aux_info["ES_PARAN_R"][j],
-                                                         x0 = aux_info["ES_XC_R"][j], y0 = aux_info["ES_YC_R"][j],
-                                                         lref = 5000.)
-                            if key == "XC":
-                                x.append(lambx)
-                            else:
-                                x.append(lamby)
-                            
-                good_inds = where(1 - equal(x, None))
-                x = array(x)[good_inds]
-                xc_yc_hist.extend(x)
+                good_inds, x, xc_yc_hist = get_x_for_XCYC(xc_yc_hist)
 
             the_color = val_to_rgb(scaled_waves[i])
             if label_inds.count(i):
