@@ -16,7 +16,7 @@ import time
 import pyfits
 import sys
 import multiprocessing as mp
-from calib_functions import get_xy_lambda
+from calib_functions import get_xy_lambda, isNone
 
 
 def val_to_rgb(val):
@@ -88,7 +88,7 @@ def get_all_XCYC(i):
 
     for j in range(len(aux_info["ALTITUDE"])):
         if i < len(aux_info["blue_lambs"])/skip:
-            if aux_info["blue_files"][j] == None:
+            if isNone(aux_info["blue_files"][j]):
                 xc.append(None)
                 yc.append(None)
             else:
@@ -103,7 +103,7 @@ def get_all_XCYC(i):
                 yc.append(lamby)
 
         else:
-            if aux_info["red_files"][j] == None:
+            if isNone(aux_info["red_files"][j]):
                 xc.append(None)
                 yc.append(None)
             else:
@@ -378,7 +378,9 @@ for i in range(nwave):
                 plt.plot(xv, yv, 's', color = colorfn(med_good_res))
 
     plt.plot(-100, -100, 's', color = colorfn(-0.05), label = "-0.05")
+    plt.plot(-100, -100, 's', color = colorfn(-0.025), label = "-0.025")
     plt.plot(-100, -100, 's', color = colorfn(0), label = "0")
+    plt.plot(-100, -100, 's', color = colorfn(0.025), label = "0.025")
     plt.plot(-100, -100, 's', color = colorfn(0.05), label = "0.05")
     plt.legend(loc = 'best', fontsize = 8)
     
