@@ -82,12 +82,15 @@ def read_pickle(pfl):
     
     return summary
 
-def get_x_for_XCYC(xc_yc_hist):
-    x = []
+def get_all_XCYC(i):
+    xc = []
+    yc = []
+
     for j in range(len(aux_info["ALTITUDE"])):
         if i < len(aux_info["blue_lambs"])/skip:
             if aux_info["blue_files"][j] == None:
-                x.append(None)
+                xc.append(None)
+                yc.append(None)
             else:
 
                 lambx, lamby = get_xy_lambda(lamb = waves[i],
@@ -96,24 +99,32 @@ def get_x_for_XCYC(xc_yc_hist):
                                              x0 = aux_info["ES_XC_B"][j], y0 = aux_info["ES_YC_B"][j],
                                              lref = 5000.)
 
-                if key == "XC":
-                    x.append(lambx)
-                else:
-                    x.append(lamby)
+                xc.append(lambx)
+                yc.append(lamby)
 
         else:
             if aux_info["red_files"][j] == None:
-                x.append(None)
+                xc.append(None)
+                yc.append(None)
             else:
                 lambx, lamby = get_xy_lambda(lamb = waves[i],
                                              zenith_angle = 90. - aux_info["ALTITUDE"][j],
                                              parallactic_angle = aux_info["ES_PARAN_R"][j],
                                              x0 = aux_info["ES_XC_R"][j], y0 = aux_info["ES_YC_R"][j],
                                              lref = 5000.)
-                if key == "XC":
-                    x.append(lambx)
-                else:
-                    x.append(lamby)
+                xc.append(lambx)
+                yc.append(lamby)
+    return xc, yc
+
+
+def get_x_for_XCYC(xc_yc_hist):
+    xc, yc = get_all_XCYC(i)
+    if key == "XC":
+        x = xc
+    elif key == "YC":
+        x = yc
+    else:
+        assert 0
 
     good_inds = where(1 - equal(x, None))
     x = array(x)[good_inds]
@@ -325,6 +336,61 @@ plt.savefig("NMAD_vs_wave.pdf", bbox_inches = 'tight')
 plt.close()
 
 
+pdf2d = PdfPages("spatial_flat.pdf")
+colorfn = lambda x: (float(interp1d([-100, -0.05, -0.025, 0, 0.025, 0.05, 100], [0.5, 0.5, 0,  0,   1,   1,  1], kind = 'linear', bounds_error = False)(x)),
+                     float(interp1d([-100, -0.05, -0.025, 0, 0.025, 0.05, 100], [0,   0,   0,  0.8, 0.8, 0,  0], kind = 'linear', bounds_error = False)(x)),
+                     float(interp1d([-100, -0.05, -0.025, 0, 0.025, 0.05, 100], [1,   1,   1,  0,   0,   0,  0], kind = 'linear', bounds_error = False)(x)))
+
+for i in range(nwave):
+    print i
+    plt.figure(figsize = (5,5))
+
+    xc, yc = get_all_XCYC(i)
+    
+    good_xc = []
+    good_yc = []
+    good_res = []
+    
+    for j in range(len(xc)):
+        if all(xc[j] != None) and all(yc[j] != None) and (1 - isinf(all_wave_resid[j, i])) and (1 - isnan(all_wave_resid[j, i])):
+            good_xc.append(xc[j])
+            good_yc.append(yc[j])
+            good_res.append(all_wave_resid[j, i])
+    good_xc = array(good_xc)
+    good_yc = array(good_yc)
+    good_res = array(good_res)
+
+    assert len(all_wave_resid) == len(xc), str(all_wave_resid) + " " + str(xc)
+    assert all_wave_resid.shape[1] == nwave, str(all_wave_resid.shape[1]) + " " + str(nwave)
+    
+    dr = 1.
+
+    xvals = linspace(good_xc.min(), good_xc.max(), 40)
+    yvals = linspace(good_yc.min(), good_yc.max(), 40)
+
+
+    for xv in xvals:
+        for yv in yvals:
+            inds = where((good_xc - xv)**2. + (good_yc - yv)**2. < dr**2.)
+            if len(inds[0]) > 2:
+                med_good_res = median(good_res[inds])
+                
+                plt.plot(xv, yv, 's', color = colorfn(med_good_res))
+
+    plt.plot(-100, -100, 's', color = colorfn(-0.05), label = "-0.05")
+    plt.plot(-100, -100, 's', color = colorfn(0), label = "0")
+    plt.plot(-100, -100, 's', color = colorfn(0.05), label = "0.05")
+    plt.legend(loc = 'best', fontsize = 8)
+    
+    plt.title("wave=%.2f" % waves[i])
+    plt.xlabel("XC")
+    plt.ylabel("YC")
+    plt.xlim(-6, 6)
+    plt.ylim(-6, 6)
+    pdf2d.savefig(plt.gcf())
+pdf2d.close()
+
+
 
 aux_info["SEEING_B_div_SEEING_R"] = []
 for i in range(len(aux_info["SEEING_B"])):
@@ -340,8 +406,8 @@ for robust in [0, 1]:
     lamblabel = "_lmin=%.2f_lmax=%.2f" % (lmin, lmax)
     lamblabel *= int(lmin > 0)
     pdf = PdfPages("resid_vs_all_%s%s.pdf" % ("median"*robust + "mean"*(1 - robust), lamblabel))
-
-           
+    
+        
     for key in keys_to_plot:
         print "Plotting ", key
         
