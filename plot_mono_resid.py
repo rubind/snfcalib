@@ -511,7 +511,7 @@ for item in max_abs_resid_short_key[::-1]:
         printed_keys.append(item[1])
 
 printed_keys = []
-for item in max_abs_resid_long_key[::-1][:50]:
+for item in max_abs_resid_long_key[::-1]:
     if printed_keys.count(item[1]) == 0:
         print "long", item
         printed_keys.append(item[1])
