@@ -46,6 +46,7 @@ data {
     int <lower=0> obs_nights[n_obs];
     real <lower=0> obs_gray_errs[n_obs];
     real <lower=0> obs_airmasses[n_obs];
+    real obs_exptime [n_obs];
 
     vector [n_lamb] obs_fluxes[n_obs];
     vector [n_lamb] obs_errs[n_obs];
@@ -87,7 +88,9 @@ parameters {
     real <lower = 0, upper = 1> est_tau4000 [n_night];
     real <lower=-4, upper=2> est_p [n_night];
     real < lower = 0, upper = 1.5> est_ray;
+    
 
+    vector [4] shutter_time;
     """
 
     if all_not_gray:
@@ -106,7 +109,6 @@ vector [n_night] est_calibs_gray;
     real <lower=1, upper = 10> est_nu;
     real <lower = -10, upper = 10> est_grays [n_obs];    
 
-    vector [3] HA_pars;
 }
 
 transformed parameters {
@@ -185,7 +187,6 @@ model {
     //}
 
     sec_order_frac ~ normal(0, 0.2);
-    HA_pars ~ normal(0, 0.1);
     est_nu ~ normal(7, 3);
 }
 
@@ -206,7 +207,7 @@ def initfn():
 
         calibs = []
         for i in range(len(stan_data["obs_fluxes"])):            
-            yvect = stan_data["obs_fluxes"][i]*10**(0.4*aux_info["C12_atm"])/aux_info["initial_standards"][aux_info["obs_standard_names"][i]]
+            yvect = (stan_data["obs_fluxes"][i]/stan_data["obs_exptime"][i])*10**(0.4*aux_info["C12_atm"])/aux_info["initial_standards"][aux_info["obs_standard_names"][i]]
             calibs.append(dot(JtJinv, dot(transpose(J), yvect)))
             plt.subplot(2,1,1)
             plt.plot(calibs[-1])
@@ -251,7 +252,7 @@ def initfn():
             "est_standards_par": init_standards,
             "est_calibs": array(calib_by_night),
             "est_nu": random.random() + 2.,
-            "HA_pars": [0.,0.,0.],
+            "shutter_time": random.normal(size = 4)*0.01,
         }
         
         for i in range(len(init["est_standards_par"])):
@@ -330,6 +331,8 @@ for i in range(stan_data["n_standard"] - stan_data["n_fundstandard"]):
     
 stan_data["nonfund_stand_inds"] = nonfund_stand_inds
 print 'stan_data["nonfund_stand_inds"], stan_data["fund_stand_inds"]', stan_data["nonfund_stand_inds"], stan_data["fund_stand_inds"]
+
+stan_data["obs_exptime"] = array(aux_info["EFFTIME"])
 
 pickle.dump( (stan_data, settings, aux_info), open( "save.pickle", "wb" ) )
 
