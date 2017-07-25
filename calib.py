@@ -187,6 +187,7 @@ model {
     sec_order_frac ~ normal(0, 0.2);
     HA_pars ~ normal(0, 0.1);
     est_nu ~ normal(7, 3);
+    est_standards_par ~ normal(0, 1000000);
 }
 
 """
