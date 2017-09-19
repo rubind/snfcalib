@@ -237,6 +237,8 @@ def select_nights_and_files(settings):
                    "ES_XY_B", "ES_XY_R", "ES_E0_B", "ES_E0_R",
                    "ES_A0_B", "ES_A0_R", "ES_A1_B", "ES_A1_R",
                    "ES_A2_B", "ES_A2_R", "SEEING_B", "SEEING_R",
+                   "HUMIDITY", "WINDSPD", "WINDDIR", "INSTTEMP", "TINSID", "TOUTSD",
+                   "OFFMASK1", "OFFMASK2", "SIGMASK", "ARCOFF", "ARCSCA", "SCIOFF", "SCISCA", "SATURAT1", "SATURAT2",
                    "ES_SFLUX_B", "ES_SFLUX_R", "ES_TFLUX_B", "ES_TFLUX_R",
                    "DETTEMP_B", "DETTEMP_R", "SPECRES_B", "SPECRES_R"]
 
@@ -258,7 +260,10 @@ def select_nights_and_files(settings):
 
             for key in header_keys:
                 if key[-2:] != "_B" and key[-2:] != "_R":
-                    possible_inputs[key].append(f[0].header[key])
+                    try:
+                        possible_inputs[key].append(f[0].header[key])
+                    except:
+                        possible_inputs[key].append(None)
             f.close()
         else:
             f = pyfits.open(possible_inputs["blue_files"][i])
@@ -267,7 +272,11 @@ def select_nights_and_files(settings):
 
             for key in header_keys:
                 if key[-2:] != "_B" and key[-2:] != "_R":
-                    possible_inputs[key].append(f[0].header[key])
+                    try:
+                        possible_inputs[key].append(f[0].header[key])
+                    except:
+                        possible_inputs[key].append(None)
+                        
             f.close()
 
 
@@ -478,7 +487,7 @@ def select_nights_and_files(settings):
     
 def read_data():
     settings = read_params("paramfile.txt", not_a_list = ["uncertainty_floor", "SNIFS_in_counts", "uncertainty_on_fundamental",
-                                                          "bad_list_file", "start_from_samples", "input_files", "fund_standard_suffix", "blue_name", "red_name", "run_mcmc", "robust_gray"])
+                                                          "bad_list_file", "start_from_samples", "input_files", "blue_name", "red_name", "run_mcmc", "robust_gray"])
 
     if not settings.has_key("blue_name"):
         settings["blue_name"] = "_4_038_100_"
@@ -510,7 +519,19 @@ def read_data():
 
     for fund_standard in settings["fund_standard_list"]:
         print "Reading ", fund_standard
-        flux = read_file("../standards/" + fund_standard + settings["fund_standard_suffix"], [0, 1], stan_data["lambs"], norm =1.e15) # Absolute calibration of a star
+        found_fund = 0
+        for suff in settings["fund_standard_suffix"]:
+            if glob.glob("../standards/" + fund_standard + suff) != []:
+                if suff.count("fits"):
+                    flux = read_file("../standards/" + fund_standard + suff, ["WAVELENGTH", "FLUX"], stan_data["lambs"], norm =1.e15) # Absolute calibration of a star
+                else:
+                    flux = read_file("../standards/" + fund_standard + suff, [0, 1], stan_data["lambs"], norm =1.e15) # Absolute calibration of a star
+                found_fund = 1
+        assert found_fund
+
+        #bad_flux_inds = where((flux == 0) + (isnan(flux)))
+        #good_flux_inds = where((flux != 0)*(1 - isnan(flux)))
+        #flux[bad_flux_inds] = median(flux[good_flux_inds])
         aux_info[fund_standard] = flux
         stan_data["obs_fundstandard"].append(flux)
 
@@ -580,6 +601,11 @@ def read_data():
         except:
             print "Something went wrong! Trying ascii file! ", standard
             std_flux = read_file("../standards/" + standard + ".ascii", [0,1], stan_data["lambs"], norm =1.e15)
+
+        good_inds = where(std_flux > 0)
+        bad_inds = where(std_flux == 0)
+        std_flux[bad_inds] = std_flux[good_inds].min()
+
         aux_info["initial_standards"][standard] = std_flux        
         inds = where((stan_data["lambs"] > 5000)*(stan_data["lambs"] < 5100))
         stan_data["mean_first_order"].append(mean(std_flux[inds]))

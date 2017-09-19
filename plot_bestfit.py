@@ -197,11 +197,13 @@ for key in aux_info:
         print
 
 
+"""
 fHA = open(working_dir + "HA_pars.txt", 'w')
 fHA.write(str(fit_params["HA_pars"]))
 fHA.close()
 
 aux_info["HA"] = [str_to_HA(item) for item in aux_info["HA"]]
+"""
 
 mag_resid = -2.5*log10(stan_data["obs_fluxes"]/fit_params["the_model"])
 save_img(mag_resid, working_dir + "resid.fits")

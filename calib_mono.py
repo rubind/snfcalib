@@ -14,7 +14,7 @@ from DavidsNM import save_img
 import commands
 import sys
 import argparse
-from scipy.interpolate import interp1d
+from scipy.interpolate import interp1d, RectBivariateSpline
 from FileRead import readcol
 from calib_functions import get_xy_lambda, isNone
 
@@ -77,6 +77,10 @@ def get_SFLUX_basis():
 
             
 
+if commands.getstatusoutput("ls save.pickle")[0] != 0:
+    print "Couldn't find save.pickle!"
+    assert 0
+
 parser = argparse.ArgumentParser()
 
 parser.add_argument("--ind", help="Wavelength Index", type=int)
@@ -87,10 +91,13 @@ parser.add_argument("--fitnight", help="Fit for Night Slope", type=int, default 
 parser.add_argument("--fitxy", help="Fit for XY", type=int, default = 0)
 parser.add_argument("--fitseeing", help="Fit for Seeing", type=int, default = 0)
 parser.add_argument("--fitsflux", help="Fit for SfLUX", type=int, default = 0)
+parser.add_argument("--fitHA", help="Fit HA cubic", type=int, default = 0)
 parser.add_argument("--stan", help="Stan File Location, NOTE: Bypasses other flags!", type=str, default = None)
 parser.add_argument("--atmpop", help="Model atmopshere population distribution", type=int, default=1)
 parser.add_argument("--atmlim", help="Min atmospheric extinction/airmass", type=float, default=0)
 parser.add_argument("--nseason", help="Number of seasons for atmosphere", type=int, default=1)
+parser.add_argument("--fitatm", help="Fit for atmosphere. 1=Yes, 0=B13, -1=B13 No Aerosols", type=int, default=1)
+parser.add_argument("--fitdxdy", help="Fit Red dx and Blue dx", type=int, default = 0)
 
 
 opts = parser.parse_args()
@@ -131,6 +138,7 @@ stan_data["hierch_atm"] = opts.atmpop
 stan_data["atmlim"] = opts.atmlim
 stan_data["fit_for_flat"] = opts.fitflat
 stan_data["fit_for_night_slope"] = opts.fitnight
+stan_data["fit_for_HA"] = opts.fitHA
 
 stan_data["obs_exptime_cat"] = [int(exptime > 12.5) for exptime in aux_info["EFFTIME"]]
 stan_data["n_exptime_cat"] = 2
@@ -138,6 +146,9 @@ stan_data["n_exptime_cat"] = 2
 stan_data["fit_for_seeing"] = opts.fitseeing
 stan_data["fit_for_XY"] = opts.fitxy
 stan_data["fit_for_SFLUX"] = opts.fitsflux
+stan_data["fit_for_atm"] = opts.fitatm
+stan_data["fit_for_dxdy"] = opts.fitdxdy
+
 
 for key in ["obs_fluxes", "obs_errs", "obs_fundstandard"]:
     stan_data[key] = array(stan_data[key])[:,ind]
@@ -181,11 +192,47 @@ for i in range(len(aux_info["ALTITUDE"])):
             lambx, lamby = get_xy_lambda(lamb = stan_data["lambs"][ind],
                                          zenith_angle = 90. - aux_info["ALTITUDE"][i],
                                          parallactic_angle = aux_info["ES_PARAN_R"][i],
-                                         x0 = aux_info["ES_XC_B"][i], y0 = aux_info["ES_YC_R"][i],
+                                         x0 = aux_info["ES_XC_R"][i], y0 = aux_info["ES_YC_R"][i],
                                          lref = 5000.)
 
     stan_data["ES_XC"].append(lambx/4.)
     stan_data["ES_YC"].append(lamby/4.)
+
+
+stan_data["dairmass_dt"] = array(stan_data["obs_airmasses"]) - 1./sin(array(aux_info["ALTITUDE"])/(180./pi))
+print "dairmass_dt", std(stan_data["dairmass_dt"]), len(stan_data["dairmass_dt"])
+stan_data["obs_EWNS"] = array([min(az, abs(180 - az), abs(360 - az))/90. for az in aux_info["AZIMUTH"]])
+
+plt.figure()
+plt.plot(aux_info["AZIMUTH"], stan_data["obs_EWNS"], '.')
+plt.savefig("az.pdf")
+plt.close()
+
+
+
+if ind < len(aux_info["blue_lambs"]):
+    (x1d, y1d, pltz) = pickle.load(open("../blue_dx.pickle", 'rb'))
+else:
+    (x1d, y1d, pltz) = pickle.load(open("../red_dy.pickle", 'rb'))
+
+ifndxdy = RectBivariateSpline(x1d, y1d, pltz, kx = 1, ky = 1)
+
+stan_data["obs_dxdy"] = []
+
+plt.figure()
+for i in range(len(aux_info["ALTITUDE"])):
+    tmpx = cos(aux_info["ALTITUDE"][i]/57.2957795)*cos(aux_info["AZIMUTH"][i]/57.2957795)
+    tmpy = cos(aux_info["ALTITUDE"][i]/57.2957795)*sin(aux_info["AZIMUTH"][i]/57.2957795)
+    stan_data["obs_dxdy"].append(float(ifndxdy(tmpx, tmpy)))
+    if random.random() < 0.1:
+        scaledc = (stan_data["obs_dxdy"][i] + 10)/20.
+        plt.plot(tmpx, tmpy, 'o', color = (scaledc, 1 - scaledc, 1 - scaledc))
+
+stan_data["obs_dxdy"] = array(stan_data["obs_dxdy"])
+stan_data["obs_dxdy"] -= median(stan_data["obs_dxdy"])
+
+plt.savefig("obs_dxdy.pdf")
+plt.close()
 
 
 scaled_seeing = []
@@ -260,9 +307,9 @@ print 'list(stan_data["obs_seasons"])', list(stan_data["obs_seasons"]), len(stan
 
 [B12_x, B12_y, NA, NA, NA, B12_aero] = readcol("../atmosphere/atmosphericExtinction.txt", 'ff,fff,f')
 B12_fn = interp1d(B12_x, B12_y, kind = 'linear')
-stan_data["B12_atm_k"] = B12_fn(stan_data["lambs"][ind])
+stan_data["atm_k_B13"] = B12_fn(stan_data["lambs"][ind])
 B12_fn = interp1d(B12_x, B12_y - B12_aero, kind = 'linear')
-stan_data["B12_atm_k_noaero"] = B12_fn(stan_data["lambs"][ind])
+stan_data["atm_k_B13_noaero"] = B12_fn(stan_data["lambs"][ind]) # 2013, not 2012
 
 
 if opts.stan == None:

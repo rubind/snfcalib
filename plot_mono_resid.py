@@ -146,7 +146,7 @@ else:
 
 print "lmin, lmax", lmin, lmax
 
-plot_resid_waves = [0, 760, 780]
+plot_resid_waves = [0, 720, 760, 780]
 
 print "Loading save.pickle..."
 (stan_data, settings, aux_info) = pickle.load(open( "save.pickle", "rb" ) )
@@ -163,7 +163,7 @@ for key in stan_data:
 for key in aux_info:
     print "aux_info", key,
     try:
-        print aux_info[key].shape
+        print array(aux_info[key]).shape
     except:
         print
 
@@ -195,11 +195,13 @@ all_wave_unc = array(stan_data["obs_errs"])[:,::skip]
 print all_wave_model.shape
 print all_wave_data.shape
 
+thread_count = 12
+pool = mp.Pool(processes = thread_count)
+
 
 if reread:
-    thread_count = 12
     print "Reading using %i threads..." % thread_count
-    pool = mp.Pool(processes = thread_count)
+
     combined = pool.map(read_pickle, mono_pickles)
     print "combined[0]", combined[0]
     
@@ -241,11 +243,16 @@ plt.xlabel("HA")
 plt.savefig("shutter.pdf", bbox_inches = 'tight')
 plt.close()
 
-"""
+
 plt.figure(figsize = (8, 12))
 plt.subplot(2,1,1)
-plt.fill_between(waves, all_wave_atm_k_0 - all_wave_atm_k_sig, all_wave_atm_k_0 + all_wave_atm_k_sig, alpha = 0.5, label = "Monochromatic Fit Hyperparam", linewidth = 0, color = 'b')
-plt.fill_between(waves, all_wave_atm_k_16, all_wave_atm_k_84, alpha = 0.5, label = "Monochromatic Fit", linewidth = 0, color = 'g')
+#plt.fill_between(waves, all_wave_atm_k_0 - all_wave_atm_k_sig, all_wave_atm_k_0 + all_wave_atm_k_sig, alpha = 0.5, label = "Monochromatic Fit Hyperparam", linewidth = 0, color = 'b')
+print combined_merged["atm_k"].shape
+
+median_nightly_atm_k_range = scoreatpercentile(combined_merged["atm_k"][:,0,:], [50, 15.8655, 84.1345], axis = 1)
+print "median_nightly_atm_k_range", median_nightly_atm_k_range.shape
+
+plt.fill_between(waves, median_nightly_atm_k_range[1], median_nightly_atm_k_range[2], alpha = 0.5, label = "Monochromatic Fit", linewidth = 0, color = 'g')
 
 [atm_lamb, atm_k, atm_dk] = readcol("../atmosphere/atmosphericExtinction.txt", 'fff')
 linds = where(atm_lamb > 3295)
@@ -258,15 +265,14 @@ plt.subplot(2,1,2)
 
 plt.axhline(0)
 ifn = interp1d(atm_lamb[linds], atm_k[linds], kind = 'linear')
-plt.fill_between(waves, all_wave_atm_k_0 - all_wave_atm_k_sig - ifn(waves), all_wave_atm_k_0 + all_wave_atm_k_sig - ifn(waves), alpha = 0.5, label = "Monochromatic Fit Hyperparam", linewidth = 0, color = 'b')
-plt.fill_between(waves, all_wave_atm_k_16 - ifn(waves), all_wave_atm_k_84 - ifn(waves), alpha = 0.5, label = "Monochromatic Fit", linewidth = 0, color = 'g')
+plt.fill_between(waves, median_nightly_atm_k_range[1] - ifn(waves), median_nightly_atm_k_range[2] - ifn(waves), alpha = 0.5, label = "Monochromatic Fit", linewidth = 0, color = 'g')
+
 
 plt.xlabel("Wavelength")
 plt.ylabel("Atmosphere Model (mag/airmass) Residual")
 
 plt.savefig("atm_model.pdf", bbox_inches = 'tight')
 plt.close()
-"""
 
 print "est_calibs", combined_merged["est_calibs"].shape
 
@@ -300,8 +306,9 @@ aux_info["JD_cent"] = array(aux_info["JD"]) - median(aux_info["JD"])
 
 keys_to_plot = ["ALTITUDE", "AZIMUTH", "HA", "JD_cent", "JDmod365.24",
                 "ES_CHI2_B", "ES_CHI2_R", 
-                "XC", "YC",
+                "XC", "YC", "HUMIDITY", "WINDSPD", "WINDDIR", "TINSID", "TOUTSD", "INSTTEMP",
                 "ES_XC_B", "ES_XC_R",
+                "OFFMASK1", "OFFMASK2", "SIGMASK", "ARCOFF", "ARCSCA", "SCIOFF", "SCISCA", "SATURAT1", "SATURAT2",
                 "ES_YC_B", "ES_YC_R", "ES_XY_B", "ES_XY_R",
                 "ES_E0_B", "ES_E0_R", "ES_A0_B", "ES_A0_R",
                 "ES_A1_B", "ES_A1_R", "ES_A2_B", "ES_A2_R",
@@ -337,28 +344,53 @@ plt.close()
 
 
 pdf2d = PdfPages("spatial_flat.pdf")
-colorfn = lambda x: (float(interp1d([-100, -0.05, -0.025, 0, 0.025, 0.05, 100], [0.5, 0.5, 0,  0,   1,   1,  1], kind = 'linear', bounds_error = False)(x)),
-                     float(interp1d([-100, -0.05, -0.025, 0, 0.025, 0.05, 100], [0,   0,   0,  0.8, 0.8, 0,  0], kind = 'linear', bounds_error = False)(x)),
-                     float(interp1d([-100, -0.05, -0.025, 0, 0.025, 0.05, 100], [1,   1,   1,  0,   0,   0,  0], kind = 'linear', bounds_error = False)(x)))
+pdfaa = PdfPages("altaz_flat.pdf")
+pdfaasig = PdfPages("altaz_flat_sigma.pdf")
+
+colorfnvals = [[-10000,   1, 1, 1],
+               [ -0.05, 1, 1, 1],
+               [-0.025, 0.5, 0, 1],
+               [-0.01, 0, 0, 1],
+               [0,     0, 0.8, 0],
+               [0.01,  1, 0.8, 0],
+               [0.025, 1, 0, 0],
+               [0.05,  0, 0, 0],
+               [10000,   0, 0, 0]]
+colorfnvals = array(colorfnvals)
+
+colorfn = lambda x: (float(interp1d(colorfnvals[:,0], colorfnvals[:,1], kind = 'linear', bounds_error = False)(x)),
+                     float(interp1d(colorfnvals[:,0], colorfnvals[:,2], kind = 'linear', bounds_error = False)(x)),
+                     float(interp1d(colorfnvals[:,0], colorfnvals[:,3], kind = 'linear', bounds_error = False)(x)))
+
+
+array_aa = zeros([nwave, 40, 40], dtype=float64)
 
 for i in range(nwave):
     print i
-    plt.figure(figsize = (5,5))
 
     xc, yc = get_all_XCYC(i)
     
     good_xc = []
     good_yc = []
     good_res = []
-    
+    good_alt = []
+    good_az = []
+    good_aares = []
+
     for j in range(len(xc)):
         if all(xc[j] != None) and all(yc[j] != None) and (1 - isinf(all_wave_resid[j, i])) and (1 - isnan(all_wave_resid[j, i])):
             good_xc.append(xc[j])
             good_yc.append(yc[j])
             good_res.append(all_wave_resid[j, i])
-    good_xc = array(good_xc)
-    good_yc = array(good_yc)
-    good_res = array(good_res)
+        if (1 - isinf(all_wave_resid[j, i])) and (1 - isnan(all_wave_resid[j, i])):
+            good_aares.append(all_wave_resid[j, i])
+            good_az.append(aux_info["AZIMUTH"][j])
+            good_alt.append(aux_info["ALTITUDE"][j])
+
+    [good_xc, good_yc, good_res, good_alt, good_az, good_aares] = [array(item) for item in [good_xc, good_yc, good_res, good_alt, good_az, good_aares]]
+    good_xsky = cos(good_az/57.2958)*cos(good_alt/57.2958)
+    good_ysky = sin(good_az/57.2958)*cos(good_alt/57.2958)
+
 
     assert len(all_wave_resid) == len(xc), str(all_wave_resid) + " " + str(xc)
     assert all_wave_resid.shape[1] == nwave, str(all_wave_resid.shape[1]) + " " + str(nwave)
@@ -368,6 +400,7 @@ for i in range(nwave):
     xvals = linspace(good_xc.min(), good_xc.max(), 40)
     yvals = linspace(good_yc.min(), good_yc.max(), 40)
 
+    plt.figure(1, figsize = (5,5))
 
     for xv in xvals:
         for yv in yvals:
@@ -377,11 +410,9 @@ for i in range(nwave):
                 
                 plt.plot(xv, yv, 's', color = colorfn(med_good_res))
 
-    plt.plot(-100, -100, 's', color = colorfn(-0.05), label = "-0.05")
-    plt.plot(-100, -100, 's', color = colorfn(-0.025), label = "-0.025")
-    plt.plot(-100, -100, 's', color = colorfn(0), label = "0")
-    plt.plot(-100, -100, 's', color = colorfn(0.025), label = "0.025")
-    plt.plot(-100, -100, 's', color = colorfn(0.05), label = "0.05")
+
+    for add_to_legend in colorfnvals[1:-1,0]:
+        plt.plot(-100, -100, 's', color = colorfn(add_to_legend), label = "%.3f" % add_to_legend)
     plt.legend(loc = 'best', fontsize = 8)
     
     plt.title("wave=%.2f" % waves[i])
@@ -390,7 +421,67 @@ for i in range(nwave):
     plt.xlim(-6, 6)
     plt.ylim(-6, 6)
     pdf2d.savefig(plt.gcf())
+    plt.close()
+
+    plt.figure(2, figsize = (5,5))
+    
+    xvals = linspace(good_xsky.min(), good_xsky.max(), 40)
+    yvals = linspace(good_ysky.min(), good_ysky.max(), 40)
+
+    plt.figure(2, figsize = (5,5))
+    plt.figure(3, figsize = (5,5))
+    dr = 0.1
+
+    for jj, xv in enumerate(xvals):
+        for kk, yv in enumerate(yvals):
+            inds = where((good_xsky - xv)**2. + (good_ysky - yv)**2. < dr**2.)
+            if len(inds[0]) > 2:
+                med_good_res = median(good_aares[inds])
+                NMAD_good_res = NMAD(good_aares[inds])/sqrt(float(len(good_aares[inds])))
+
+                plt.figure(2)
+                plt.plot(xv, yv, 's', color = colorfn(med_good_res))
+                array_aa[i,jj,kk] = med_good_res
+                plt.figure(3)
+                plt.plot(xv, yv, 's', color = colorfn(med_good_res*0.01/NMAD_good_res))
+
+
+    plt.figure(2)
+
+    for add_to_legend in colorfnvals[1:-1,0]:
+        plt.plot(-100, -100, 's', color = colorfn(add_to_legend), label = "%.3f" % add_to_legend)
+
+    plt.legend(loc = 'best', fontsize = 8)
+
+    plt.title("wave=%.2f" % waves[i])
+    plt.xlabel("COS(AZ)*COS(ALT)")
+    plt.ylabel("SIN(AZ)*COS(ALT)")
+    plt.xlim(-1, 1)
+    plt.ylim(-1, 1)
+    pdfaa.savefig(plt.gcf())
+    plt.close()
+
+
+    plt.figure(3)
+
+    for add_to_legend in colorfnvals[1:-1,0]:
+        plt.plot(-100, -100, 's', color = colorfn(add_to_legend), label = "%.1f" % (add_to_legend*100.))
+
+    plt.legend(loc = 'best', fontsize = 8)
+
+    plt.title("wave=%.2f" % waves[i])
+    plt.xlabel("COS(AZ)*COS(ALT)")
+    plt.ylabel("SIN(AZ)*COS(ALT)")
+    plt.xlim(-1, 1)
+    plt.ylim(-1, 1)
+    pdfaasig.savefig(plt.gcf())
+    plt.close()
+
+
 pdf2d.close()
+pdfaa.close()
+pdfaasig.close()
+save_img(array_aa, "array_altaz.fits")
 
 
 
@@ -404,7 +495,7 @@ for i in range(len(aux_info["SEEING_B"])):
 max_abs_resid_short_key = []
 max_abs_resid_long_key = []
 
-for robust in [0, 1]:
+for robust in [1, 0]:
     lamblabel = "_lmin=%.2f_lmax=%.2f" % (lmin, lmax)
     lamblabel *= int(lmin > 0)
     pdf = PdfPages("resid_vs_all_%s%s.pdf" % ("median"*robust + "mean"*(1 - robust), lamblabel))
@@ -414,7 +505,7 @@ for robust in [0, 1]:
         print "Plotting ", key
         
         if robust:
-            plt.figure(2, figsize = (8, 24))
+            plt.figure(2, figsize = (16, 24))
 
         if key == "XC" or key == "YC":
             the_bins = arange(-10., 10.1, 0.5)
@@ -515,11 +606,24 @@ for robust in [0, 1]:
 
             if plot_resid_waves.count(pickle_inds[i]) and robust == 1:
                 plt.figure(2)
-                plt.subplot(4,1,1+plot_resid_waves.index(pickle_inds[i]))
-               
-                plt.plot(array(x)[shortinds], array(y)[shortinds], '.', color = 'r')
-                plt.plot(array(x)[longinds], array(y)[longinds], '.', color = 'b')
-                plt.title("wave=" + str(waves[i]))
+                plt.subplot(4,2,1+2*plot_resid_waves.index(pickle_inds[i]))
+                if len(shortinds[0]) > 0:
+                    plt.plot(array(x)[shortinds], array(y)[shortinds], '.', color = 'cyan')
+                    binx, biny, bindisp, bindy = bin_points(array(x)[shortinds], array(y)[shortinds], bins = the_bins, robust = robust)
+                    if len(binx) > 0:
+                        plt.errorbar(binx, biny, yerr = bindy, fmt = '.', color = 'k')
+                plt.title("Short, wave=" + str(waves[i]))
+                plt.axhline(0)
+
+                print "array(y)[longinds]", list(array(y)[longinds])
+                plt.subplot(4,2,2+2*plot_resid_waves.index(pickle_inds[i]))
+                if len(longinds[0]) > 0:
+                    plt.plot(array(x)[longinds], array(y)[longinds], '.', color = 'cyan')
+                    binx, biny, bindisp, bindy = bin_points(array(x)[longinds], array(y)[longinds], bins = the_bins, robust = robust)
+                    
+                    if len(binx) > 0:
+                        plt.errorbar(binx, biny, yerr= bindy, fmt = '.', color = 'k')
+                plt.title("Long, wave=" + str(waves[i]))
                 plt.axhline(0)
 
         plt.figure(1)
