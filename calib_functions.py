@@ -1,6 +1,5 @@
 # David Rubin
 from numpy import *
-import pylab
 from FileRead import readcol, writecol
 import sys
 from copy import deepcopy
@@ -476,10 +475,12 @@ def select_nights_and_files(settings):
     for key in header_keys:
         assert len(aux_info[key]) == len(stan_data["obs_airmasses"])
 
+    
     print "Ready to read:"
     for i in range(len(aux_info["red_files"])):
         print aux_info["blue_files"][i], aux_info["red_files"][i], stan_data["obs_nights"][i], stan_data["obs_airmasses"][i], aux_info["obs_standard_names"][i]
         
+    
 
 
     return aux_info, stan_data
@@ -535,7 +536,9 @@ def read_data():
         aux_info[fund_standard] = flux
         stan_data["obs_fundstandard"].append(flux)
 
-
+    stan_data = get_ES_XCYC_of_lamb(stan_data, aux_info)
+    for key in ["ES_XC", "ES_YC"]:
+        save_img(stan_data[key], key + ".fits")
 
     stan_data["fund_stand_inds"] = [aux_info["standard_names"].index(item) for item in settings["fund_standard_list"]]
     stan_data["obs_standards"] = [aux_info["standard_names"].index(item) for item in aux_info["obs_standard_names"]]
@@ -798,3 +801,42 @@ def get_xy_lambda_hack(lamb, zenith_angle, parallactic_angle, x0, y0, lref = 500
         y = y0 + options[2] * dz * sin(parallactic_angle/deg_to_rad)
 
     return x, y
+
+def get_ES_XCYC_of_lamb(stan_data, aux_info):
+    stan_data["ES_XC"] = []
+    stan_data["ES_YC"] = []
+
+    for i in range(len(aux_info["ALTITUDE"])):
+        stan_data["ES_XC"].append([])
+        stan_data["ES_YC"].append([])
+
+        for ind in range(len(stan_data["lambs"])):
+    
+            if ind < len(aux_info["blue_lambs"]):
+                if isNone(aux_info["blue_files"][i]):
+                    lambx = 0
+                    lamby = 0
+                else:
+                    lambx, lamby = get_xy_lambda(lamb = stan_data["lambs"][ind],
+                                                 zenith_angle = 90. - aux_info["ALTITUDE"][i],
+                                                 parallactic_angle = aux_info["ES_PARAN_B"][i],
+                                                 x0 = aux_info["ES_XC_B"][i], y0 = aux_info["ES_YC_B"][i],
+                                                 lref = 5000.)
+            else:
+                if isNone(aux_info["red_files"][i]):
+                    lambx = 0
+                    lamby = 0
+                else:
+                    lambx, lamby = get_xy_lambda(lamb = stan_data["lambs"][ind],
+                                                 zenith_angle = 90. - aux_info["ALTITUDE"][i],
+                                                 parallactic_angle = aux_info["ES_PARAN_R"][i],
+                                                 x0 = aux_info["ES_XC_R"][i], y0 = aux_info["ES_YC_R"][i],
+                                                 lref = 5000.)
+
+            stan_data["ES_XC"][-1].append(lambx/4.)
+            stan_data["ES_YC"][-1].append(lamby/4.)
+
+    stan_data["ES_XC"] = array(stan_data["ES_XC"])
+    stan_data["ES_YC"] = array(stan_data["ES_YC"])
+
+    return stan_data

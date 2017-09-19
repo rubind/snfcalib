@@ -57,10 +57,15 @@ data {
     real uncertainty_on_fundamental;
 
     vector [n_obs] scaled_HAs;
+    vector [n_obs] ES_XC;
+    vector [n_obs] ES_YC;
 
     int n_shutter;
     vector [n_shutter] shutter_HAs;
     vector [n_shutter] shutter_meas;
+
+    int fit_for_flat; // 1-> yes
+
 
     """
 
@@ -80,6 +85,16 @@ vector [n_calibcoeff] est_calibs [n_night];
 }
 
 
+transformed data {
+    print ("n_standard", n_standard);
+    print ("n_fundstandard", n_fundstandard);
+    print ("nonfund_stand_inds ", nonfund_stand_inds);
+    print ("fund_stand_inds ", fund_stand_inds);
+
+    print ("fit_for_flat ", fit_for_flat);
+}
+
+
 parameters {
 
     real <lower = 0, upper = 1> est_h2o [n_night];
@@ -91,6 +106,7 @@ parameters {
     
 
     vector [4] shutter_time;
+    vector [n_lamb] XC_pars [5];
     """
 
     if all_not_gray:
@@ -114,6 +130,7 @@ vector [n_night] est_calibs_gray;
 transformed parameters {
     vector [n_lamb] the_model[n_obs];
     vector [n_lamb] the_second_model [n_obs];
+    vector [n_lamb] flat_term;
     vector [n_lamb] est_standards [n_standard];
     vector [n_standard] est_standards_gray;
     real loglike;
@@ -147,9 +164,19 @@ transformed parameters {
             }
         }
 
+        if (fit_for_flat == 1) {
+            flat_term <- XC_pars[1]*ES_XC[i] + XC_pars[2]*ES_XC[i] .* ES_XC[i] +
+                         XC_pars[3]*ES_YC[i] + XC_pars[4]*ES_YC[i] .* ES_YC[i] + 
+                         XC_pars[5]*ES_XC[i] .* ES_YC[i];
+        } else {
+            flat_term <- 0;
+        }
+
+
         the_model[i] <- (est_standards[obs_standards[i] + 1] + the_second_model[i]) .* exp(-0.4*log(10.)*(
                         est_standards_gray[obs_standards[i] + 1] + est_calibs_gray[obs_nights[i] + 1] + 
  		        est_grays[i] + 
+                        flat_term + 
 		        h2o_template .* exp(log(est_h2o[obs_nights[i] + 1] * obs_airmasses[i]) * h2o_power) + 
 		        o2_template .* exp(log(obs_airmasses[i]*est_o2[obs_nights[i] + 1]) * o2_power) +
 		        o3_template * obs_airmasses[i] * est_o3[obs_nights[i] + 1] + 
@@ -188,6 +215,7 @@ model {
 
     sec_order_frac ~ normal(0, 0.2);
     est_nu ~ normal(7., 3.);
+    XC_pars ~ normal(0, 0.1);
 }
 
 """
@@ -350,6 +378,7 @@ def loglike(stan_data, fit):
 the_file = None
 stan_data, settings, aux_info = calib_functions.read_data()
 
+stan_data["fit_for_flat"] = 1
 
 [shutter_HAs, shutter_meas] = readcol("../latency_all_points.dat", 'ff')
 shutter_HAs /= 6. # Maximum is 6 hours or 90 degrees
