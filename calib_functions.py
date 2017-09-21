@@ -10,6 +10,7 @@ import cPickle as pickle
 import commands
 import pyfits
 import os
+from DavidsNM import save_img
 
 def read_params(the_file, not_a_list = []):
     f = open(the_file)

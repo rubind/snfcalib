@@ -256,14 +256,14 @@ for i in range(len(stan_data["lambs"])):
 plt.savefig(working_dir + "NMAD_by_wave.pdf")
 plt.close()
 
-
+"""
 plt.figure()
 for i in range(stan_data["n_night"]):
     plt.plot(fit_params["est_calibs"][i])
 plt.yscale('log')
 plt.savefig(working_dir + "calibs.pdf")
 plt.close()
-
+"""
 
 plt.figure(figsize = (10, stan_data["n_standard"]*4))
 for i in range(stan_data["n_standard"]):

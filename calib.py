@@ -57,8 +57,8 @@ data {
     real uncertainty_on_fundamental;
 
     vector [n_obs] scaled_HAs;
-    vector [n_obs] ES_XC;
-    vector [n_obs] ES_YC;
+    vector [n_lamb] ES_XC [n_obs];
+    vector [n_lamb] ES_YC [n_obs];
 
     int n_shutter;
     vector [n_shutter] shutter_HAs;
@@ -165,11 +165,13 @@ transformed parameters {
         }
 
         if (fit_for_flat == 1) {
-            flat_term <- XC_pars[1]*ES_XC[i] + XC_pars[2]*ES_XC[i] .* ES_XC[i] +
-                         XC_pars[3]*ES_YC[i] + XC_pars[4]*ES_YC[i] .* ES_YC[i] + 
-                         XC_pars[5]*ES_XC[i] .* ES_YC[i];
+            flat_term <- XC_pars[1] .* ES_XC[i] + XC_pars[2] .* ES_XC[i] .* ES_XC[i] +
+                         XC_pars[3] .* ES_YC[i] + XC_pars[4] .* ES_YC[i] .* ES_YC[i] + 
+                         XC_pars[5] .* ES_XC[i] .* ES_YC[i];
         } else {
-            flat_term <- 0;
+            for (j in 1:n_lamb) {
+                flat_term[j] <- 0.;
+            }
         }
 
 
@@ -215,7 +217,9 @@ model {
 
     sec_order_frac ~ normal(0, 0.2);
     est_nu ~ normal(7., 3.);
-    XC_pars ~ normal(0, 0.1);
+    for (i in 1:5) {
+        XC_pars[i] ~ normal(0., 0.1);
+    }
 }
 
 """
@@ -281,6 +285,7 @@ def initfn():
             "est_calibs": array(calib_by_night),
             "est_nu": random.random() + 2.,
             "shutter_time": random.normal(size = 4)*0.01,
+            "XC_pars": random.normal(size = [5, stan_data["n_lamb"]])*0.01,
         }
         
         for i in range(len(init["est_standards_par"])):
@@ -378,7 +383,7 @@ def loglike(stan_data, fit):
 the_file = None
 stan_data, settings, aux_info = calib_functions.read_data()
 
-stan_data["fit_for_flat"] = 1
+stan_data["fit_for_flat"] = 0
 
 [shutter_HAs, shutter_meas] = readcol("../latency_all_points.dat", 'ff')
 shutter_HAs /= 6. # Maximum is 6 hours or 90 degrees
@@ -502,3 +507,4 @@ while 1 - all(isclose(last_est_standards, init["est_standards_par"])):
     iter_count += 1
     gray_lim *= 1.5
 
+print "Done!"
