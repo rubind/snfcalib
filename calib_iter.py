@@ -110,16 +110,32 @@ def make_submodel(args):
 def make_mod(parsed, stan_data, wv = None, nt = None): # wv = None => all wavelengths, nt = None => all nights
     
 
-    i_to_run = []
+    the_model = []
     for i in range(stan_data["n_obs"]):
         this_night = stan_data["obs_nights"][i]
+        this_stand = stan_data["obs_standards"][i]
+        this_airmass = stan_data["obs_airmasses"][i]
+        this_XC = stan_data["ES_XC"][i][wv]
+        this_YC = stan_data["ES_YC"][i][wv]
 
         if this_night == nt or nt == None:
-            i_to_run.append(i)
-
-    
-    the_model = pool.map(make_submodel, [(i, parsed, wv, nt) for i in i_to_run])
-
+            this_model =  (parsed["est_standards"][this_stand][wv]) * 10.**(-0.4*(
+                parsed["est_standards_gray"][this_stand] +
+                parsed["est_grays"][i] +
+                
+                parsed["flat_terms"][0][wv]*this_XC + parsed["flat_terms"][1][wv]*this_XC**2. +
+                parsed["flat_terms"][2][wv]*this_YC + parsed["flat_terms"][3][wv]*this_YC**2. +
+                parsed["flat_terms"][4][wv]*this_YC*this_XC +
+                
+                stan_data["h2o_template"][wv] * (parsed["est_h2o"][this_night] * this_airmass) ** stan_data["h2o_power"][wv] +
+                stan_data["o2_template"][wv] * (parsed["est_o2"] * this_airmass) ** stan_data["o2_power"][wv] +
+                stan_data["o3_template"][wv] * this_airmass * parsed["est_o3"][this_night] +
+                stan_data["rayleigh_template"][wv] * this_airmass * parsed["est_ray"] +
+                parsed["est_tau4000"][this_night] * this_airmass * (stan_data["lambs"][wv]/4000.) ** parsed["est_p"][this_night]
+            ))
+            
+            this_model *= (stan_data["obs_exptime"][i] - 0.0192)
+            the_model.append(this_model)
 
     """
         parsed["the_second_model"][i]
@@ -270,6 +286,46 @@ def make_pulls(parsedP, global_iter, suffix = ""):
     save_img((stan_data["obs_fluxes"] - current_model)/stan_data["obs_errs"], "pulls_%03i%s.fits" % (global_iter, suffix))
 
 
+def run_wv_fit(args):
+    P, wv = args
+    print "wv ", wv
+
+    miniscale = get_miniscale_dict()
+    
+    miniscale["est_standards"] = []
+    for i in range(stan_data["n_standard"]):
+        miniscale["est_standards"].append(zeros(stan_data["n_lamb"], dtype=float64))
+        if list(stan_data["nonfund_stand_inds"]).count(i):
+            miniscale["est_standards"][i][wv] = 1.
+
+    miniscale["est_standards"] = array(miniscale["est_standards"])
+    miniscale["flat_terms"][:,wv] = 1.
+    miniscale = unparseP(miniscale)
+    
+    P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [wv, None, 0], verbose = False, maxiter = 2)
+    
+    return parseP(P, stan_data)
+
+def run_nt_fit(args):
+    P, nt = args
+
+    print "nt ", nt
+    
+    miniscale = get_miniscale_dict()
+    
+    inds = where(array(stan_data["obs_nights"]) == nt)
+    miniscale["est_grays"][inds] += 1.
+    
+    miniscale["est_h2o"][nt] = 1.
+    miniscale["est_o3"][nt] = 1.
+    miniscale["est_tau4000"][nt] = 1.
+    miniscale["est_p"][nt] = 1.
+    
+    miniscale = unparseP(miniscale)
+    
+    P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [None, nt, 0], verbose = False, maxiter = 2)
+    return parseP(P, stan_data)
+
 
 
 print time.asctime()
@@ -299,38 +355,33 @@ print time.asctime()
 
 
 for global_iter in range(1,15):
-    for wv in range(stan_data["n_lamb"])*(1 - quick_test) + [0,1]*quick_test:
-        print "wv ", wv
-        miniscale = get_miniscale_dict()
+    wvs = range(stan_data["n_lamb"])*(1 - quick_test) + [0,1]*quick_test
 
-        miniscale["est_standards"] = []
+    parsedP = parseP(P, stan_data)
+    parsedPs = pool.map(run_wv_fit, [(P, wv) for wv in wvs])
+
+    for wv in wvs:
+        parsedP["flat_terms"][:,wv] = parsedPs[wv]["flat_terms"][:,wv]
         for i in range(stan_data["n_standard"]):
-            miniscale["est_standards"].append(zeros(stan_data["n_lamb"], dtype=float64))
-            if list(stan_data["nonfund_stand_inds"]).count(i):
-                miniscale["est_standards"][i][wv] = 1.
+            parsedP["est_standards"][i][wv] = parsedPs[wv]["est_standards"][i][wv]
+    P = unparseP(parsedP)
 
-        miniscale["est_standards"] = array(miniscale["est_standards"])
-        miniscale["flat_terms"][:,wv] = 1.
-        miniscale = unparseP(miniscale)
+    nts = range(stan_data["n_night"])*(1 - quick_test) + [0, 1]*quick_test
+    parsedP = parseP(P, stan_data)
 
-        P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [wv, None, 0], verbose = False, maxiter = 2)
-
-
-    for nt in range(stan_data["n_night"])*(1 - quick_test) + [0, 1]*quick_test:
-        print "nt ", nt
-        miniscale = get_miniscale_dict()
-
+    parsedPs = pool.map(run_nt_fit, [(P, nt) for nt in nts])
+    
+    for nt in nts:
         inds = where(array(stan_data["obs_nights"]) == nt)
-        miniscale["est_grays"][inds] += 1.
+        parsedP["est_grays"][inds] = parsedPs[nt]["est_grays"][inds]
+        
+        parsedP["est_h2o"][nt] = parsedPs[nt]["est_h2o"][nt]
+        parsedP["est_o3"][nt] = parsedPs[nt]["est_o3"][nt]
+        parsedP["est_tau4000"][nt] = parsedPs[nt]["est_tau4000"][nt]
+        parsedP["est_p"][nt] = parsedPs[nt]["est_p"][nt]
 
-        miniscale["est_h2o"][nt] = 1.
-        miniscale["est_o3"][nt] = 1.
-        miniscale["est_tau4000"][nt] = 1.
-        miniscale["est_p"][nt] = 1.
 
-        miniscale = unparseP(miniscale)
-
-        P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [None, nt, 0], verbose = False, maxiter = 2)
+    P = unparseP(parsedP)
 
 
     miniscale = get_miniscale_dict()
@@ -340,7 +391,6 @@ for global_iter in range(1,15):
 
     miniscale = unparseP(miniscale)
     P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [None, None, 0], verbose = False, maxiter = 2)
-
 
 
 
@@ -367,7 +417,6 @@ for global_iter in range(1,15):
             parsedP["est_standards_gray"][i] = 0
     assert all(abs(parsedP["est_standards_gray"]) < 0.00001)
     P = unparseP(parsedP)
-
 
     pickle.dump(parseP(P, stan_data), open("fit_results_iter=%03i.pickle" % global_iter, 'wb'))
     make_pulls(parseP(P, stan_data), global_iter = global_iter)
