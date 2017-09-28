@@ -14,6 +14,7 @@ import cPickle as pickle
 from DavidsNM import save_img, miniNM_new, miniLM_new
 from FileRead import readcol
 import sys
+import multiprocessing as mp
 
 def unparseP(parsed):
     P = array([], dtype=float64)
@@ -75,37 +76,49 @@ def parseP(P, stan_data):
 
     return parsed
 
+
+def make_submodel(args):
+    i, parsed, wv, nt = args
+
+    this_night = stan_data["obs_nights"][i]
+    
+    this_stand = stan_data["obs_standards"][i]
+    this_airmass = stan_data["obs_airmasses"][i]
+    this_XC = stan_data["ES_XC"][i][wv]
+    this_YC = stan_data["ES_YC"][i][wv]
+    
+    
+    this_model =  (parsed["est_standards"][this_stand][wv]) * 10.**(-0.4*(
+            parsed["est_standards_gray"][this_stand] +
+            parsed["est_grays"][i] +
+            
+            parsed["flat_terms"][0][wv]*this_XC + parsed["flat_terms"][1][wv]*this_XC**2. +
+            parsed["flat_terms"][2][wv]*this_YC + parsed["flat_terms"][3][wv]*this_YC**2. +
+            parsed["flat_terms"][4][wv]*this_YC*this_XC +
+            
+            stan_data["h2o_template"][wv] * (parsed["est_h2o"][this_night] * this_airmass) ** stan_data["h2o_power"][wv] +
+            stan_data["o2_template"][wv] * (parsed["est_o2"] * this_airmass) ** stan_data["o2_power"][wv] +
+            stan_data["o3_template"][wv] * this_airmass * parsed["est_o3"][this_night] +
+            stan_data["rayleigh_template"][wv] * this_airmass * parsed["est_ray"] +
+            parsed["est_tau4000"][this_night] * this_airmass * (stan_data["lambs"][wv]/4000.) ** parsed["est_p"][this_night]
+            ))
+    
+    this_model *= (stan_data["obs_exptime"][i] - 0.0192)
+    return this_model
+
+
 def make_mod(parsed, stan_data, wv = None, nt = None): # wv = None => all wavelengths, nt = None => all nights
-    the_model = []
+    
 
-
+    i_to_run = []
     for i in range(stan_data["n_obs"]):
         this_night = stan_data["obs_nights"][i]
+
         if this_night == nt or nt == None:
-            this_stand = stan_data["obs_standards"][i]
-            this_airmass = stan_data["obs_airmasses"][i]
-            this_XC = stan_data["ES_XC"][i][wv]
-            this_YC = stan_data["ES_YC"][i][wv]
-            
+            i_to_run.append(i)
 
-            this_model =  (parsed["est_standards"][this_stand][wv]) * 10.**(-0.4*(
-                parsed["est_standards_gray"][this_stand] + 
-                parsed["est_grays"][i] + 
-
-                parsed["flat_terms"][0][wv]*this_XC + parsed["flat_terms"][1][wv]*this_XC**2. +
-                parsed["flat_terms"][2][wv]*this_YC + parsed["flat_terms"][3][wv]*this_YC**2. + 
-                parsed["flat_terms"][4][wv]*this_YC*this_XC +
-
-                stan_data["h2o_template"][wv] * (parsed["est_h2o"][this_night] * this_airmass) ** stan_data["h2o_power"][wv] + 
-                stan_data["o2_template"][wv] * (parsed["est_o2"] * this_airmass) ** stan_data["o2_power"][wv] + 
-                stan_data["o3_template"][wv] * this_airmass * parsed["est_o3"][this_night] + 
-                stan_data["rayleigh_template"][wv] * this_airmass * parsed["est_ray"] + 
-                parsed["est_tau4000"][this_night] * this_airmass * (stan_data["lambs"][wv]/4000.) ** parsed["est_p"][this_night]
-            ))
-
-            this_model *= (stan_data["obs_exptime"][i] - 0.0192)
-
-            the_model.append(this_model)
+    
+    the_model = pool.map(make_submodel, [(i, parsed, wv, nt) for i in i_to_run])
 
 
     """
@@ -261,6 +274,7 @@ def make_pulls(parsedP, global_iter, suffix = ""):
 
 print time.asctime()
 
+pool = mp.Pool(processes = 12)
 
 
 ministart = {}
@@ -284,7 +298,7 @@ print "Using initial for fundamental!!!"*10
 print time.asctime()
 
 
-for global_iter in range(1,4):
+for global_iter in range(1,15):
     for wv in range(stan_data["n_lamb"])*(1 - quick_test) + [0,1]*quick_test:
         print "wv ", wv
         miniscale = get_miniscale_dict()
