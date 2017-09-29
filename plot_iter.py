@@ -22,7 +22,7 @@ for key in aux_info:
     print "aux_info ", key
 
 
-[stdname, stdRA, stdDec] = readcol("standards/RA_Dec.txt", 'aff')
+[stdname, stdRA, stdDec] = readcol("../standards/RA_Dec.txt", 'aff')
 
 plt.figure(figsize = (8, 3*stan_data["n_standard"]))
 
@@ -35,7 +35,7 @@ for pfl in pfls:
     for i in range(stan_data["n_standard"]):
         plt.subplot(stan_data["n_standard"], 1, i+1)
         stand_name = aux_info["standard_names"][i]
-        [x, y] = readcol("standards_txt/" + stand_name + ".txt", 'ff')
+        [x, y] = readcol("../data_selection_iter=5_maxcent=4_noshort_XCYCflat_dxdy/standards_txt/" + stand_name + ".txt", 'ff')
 
         if len(x) > 0:
             logratio = -2.5*log10(parsed["est_standards"][i]/y)
