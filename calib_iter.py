@@ -210,7 +210,15 @@ print stan_data["obs_fluxes"].shape
 def add_prior(quantity, x0, dx): # x0 is mean, dx is half-width
     return ((quantity - x0)/dx)**5.
 
-def pullfn(P, passdata):
+
+def pullfn(*args):
+    if len(args) == 1:
+        P, passdata = args[0]
+    elif len(args) == 2:
+        P, passdata = args
+    else:
+        assert 0
+
     wv, nt, binpulls = passdata[0]
     parsed = parseP(P, stan_data)
 
@@ -254,7 +262,6 @@ def pullfn(P, passdata):
         pulls = concatenate((pulls, parsed["flat_terms"].flatten()/0.1))
 
     
-
     return pulls.flatten()
 
 def get_miniscale_dict():
@@ -286,48 +293,6 @@ def make_pulls(parsedP, global_iter, suffix = ""):
     save_img((stan_data["obs_fluxes"] - current_model)/stan_data["obs_errs"], "pulls_%03i%s.fits" % (global_iter, suffix))
 
 
-def run_wv_fit(args):
-    P, wv = args
-    print "wv ", wv
-
-    miniscale = get_miniscale_dict()
-    
-    miniscale["est_standards"] = []
-    for i in range(stan_data["n_standard"]):
-        miniscale["est_standards"].append(zeros(stan_data["n_lamb"], dtype=float64))
-        if list(stan_data["nonfund_stand_inds"]).count(i):
-            miniscale["est_standards"][i][wv] = 1.
-
-    miniscale["est_standards"] = array(miniscale["est_standards"])
-    miniscale["flat_terms"][:,wv] = 1.
-    miniscale = unparseP(miniscale)
-    
-    P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [wv, None, 0], verbose = False, maxiter = 2)
-    
-    return parseP(P, stan_data)
-
-def run_nt_fit(args):
-    P, nt = args
-
-    print "nt ", nt
-    
-    miniscale = get_miniscale_dict()
-    
-    inds = where(array(stan_data["obs_nights"]) == nt)
-    miniscale["est_grays"][inds] += 1.
-    
-    miniscale["est_h2o"][nt] = 1.
-    miniscale["est_o3"][nt] = 1.
-    miniscale["est_tau4000"][nt] = 1.
-    miniscale["est_p"][nt] = 1.
-    
-    miniscale = unparseP(miniscale)
-    
-    P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [None, nt, 0], verbose = False, maxiter = 2)
-    return parseP(P, stan_data)
-
-
-
 print time.asctime()
 
 pool = mp.Pool(processes = 12)
@@ -354,34 +319,43 @@ print "Using initial for fundamental!!!"*10
 print time.asctime()
 
 
-for global_iter in range(1,15):
+for global_iter in range(1,30):
     wvs = range(stan_data["n_lamb"])*(1 - quick_test) + [0,1]*quick_test
 
-    parsedP = parseP(P, stan_data)
-    parsedPs = pool.map(run_wv_fit, [(P, wv) for wv in wvs])
-
     for wv in wvs:
-        parsedP["flat_terms"][:,wv] = parsedPs[wv]["flat_terms"][:,wv]
+        print "wv ", wv
+        miniscale = get_miniscale_dict()
+        miniscale["est_standards"] = []
         for i in range(stan_data["n_standard"]):
-            parsedP["est_standards"][i][wv] = parsedPs[wv]["est_standards"][i][wv]
-    P = unparseP(parsedP)
+            miniscale["est_standards"].append(zeros(stan_data["n_lamb"], dtype=float64))
+            if list(stan_data["nonfund_stand_inds"]).count(i):
+                miniscale["est_standards"][i][wv] = 1.
+
+        miniscale["est_standards"] = array(miniscale["est_standards"])
+        miniscale["flat_terms"][:,wv] = 1.
+        miniscale = unparseP(miniscale)
+    
+        P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [wv, None, 0], verbose = False, maxiter = 2, pool = pool)
+
 
     nts = range(stan_data["n_night"])*(1 - quick_test) + [0, 1]*quick_test
-    parsedP = parseP(P, stan_data)
 
-    parsedPs = pool.map(run_nt_fit, [(P, nt) for nt in nts])
-    
     for nt in nts:
-        inds = where(array(stan_data["obs_nights"]) == nt)
-        parsedP["est_grays"][inds] = parsedPs[nt]["est_grays"][inds]
+        print "nt ", nt
         
-        parsedP["est_h2o"][nt] = parsedPs[nt]["est_h2o"][nt]
-        parsedP["est_o3"][nt] = parsedPs[nt]["est_o3"][nt]
-        parsedP["est_tau4000"][nt] = parsedPs[nt]["est_tau4000"][nt]
-        parsedP["est_p"][nt] = parsedPs[nt]["est_p"][nt]
-
-
-    P = unparseP(parsedP)
+        miniscale = get_miniscale_dict()
+        
+        inds = where(array(stan_data["obs_nights"]) == nt)
+        miniscale["est_grays"][inds] += 1.
+        
+        miniscale["est_h2o"][nt] = 1.
+        miniscale["est_o3"][nt] = 1.
+        miniscale["est_tau4000"][nt] = 1.
+        miniscale["est_p"][nt] = 1.
+        
+        miniscale = unparseP(miniscale)
+    
+        P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [None, nt, 0], verbose = False, maxiter = 2, pool = pool)
 
 
     miniscale = get_miniscale_dict()
@@ -391,8 +365,6 @@ for global_iter in range(1,15):
 
     miniscale = unparseP(miniscale)
     P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [None, None, 0], verbose = False, maxiter = 2)
-
-
 
 
     miniscale = get_miniscale_dict()
@@ -406,7 +378,7 @@ for global_iter in range(1,15):
             miniscale["est_standards_gray"][i] = 1.
 
     miniscale = unparseP(miniscale)
-    P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [None, None, 1], verbose = True, maxiter = 2)
+    P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [None, None, 1], verbose = True, maxiter = 2, pool = pool)
 
     make_pulls(parseP(P, stan_data), global_iter = global_iter, suffix = "A")
 
