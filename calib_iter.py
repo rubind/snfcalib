@@ -26,6 +26,8 @@ def unparseP(parsed):
         P = append(P, parsed["est_standards_gray"][i])
 
     P = concatenate((P, parsed["est_grays"]))
+    P = concatenate((P, parsed["shutter_time_coeffs"]))
+
     P = append(P, parsed["est_ray"])
     P = append(P, parsed["est_o2"])
     
@@ -59,6 +61,9 @@ def parseP(P, stan_data):
     parsed["est_grays"] = P[ind:ind+stan_data["n_obs"]]
     ind += stan_data["n_obs"]
 
+    parsed["shutter_time_coeffs"] = P[ind:ind+4] # Cubic in HA => 4
+    ind += 4
+
     parsed["est_ray"] = P[ind]
     ind += 1
     parsed["est_o2"] = P[ind]
@@ -75,36 +80,6 @@ def parseP(P, stan_data):
     parsed["flat_terms"] = array(parsed["flat_terms"])
 
     return parsed
-
-
-def make_submodel(args):
-    i, parsed, wv, nt = args
-
-    this_night = stan_data["obs_nights"][i]
-    
-    this_stand = stan_data["obs_standards"][i]
-    this_airmass = stan_data["obs_airmasses"][i]
-    this_XC = stan_data["ES_XC"][i][wv]
-    this_YC = stan_data["ES_YC"][i][wv]
-    
-    
-    this_model =  (parsed["est_standards"][this_stand][wv]) * 10.**(-0.4*(
-            parsed["est_standards_gray"][this_stand] +
-            parsed["est_grays"][i] +
-            
-            parsed["flat_terms"][0][wv]*this_XC + parsed["flat_terms"][1][wv]*this_XC**2. +
-            parsed["flat_terms"][2][wv]*this_YC + parsed["flat_terms"][3][wv]*this_YC**2. +
-            parsed["flat_terms"][4][wv]*this_YC*this_XC +
-            
-            stan_data["h2o_template"][wv] * (parsed["est_h2o"][this_night] * this_airmass) ** stan_data["h2o_power"][wv] +
-            stan_data["o2_template"][wv] * (parsed["est_o2"] * this_airmass) ** stan_data["o2_power"][wv] +
-            stan_data["o3_template"][wv] * this_airmass * parsed["est_o3"][this_night] +
-            stan_data["rayleigh_template"][wv] * this_airmass * parsed["est_ray"] +
-            parsed["est_tau4000"][this_night] * this_airmass * (stan_data["lambs"][wv]/4000.) ** parsed["est_p"][this_night]
-            ))
-    
-    this_model *= (stan_data["obs_exptime"][i] - 0.0192)
-    return this_model
 
 
 def make_mod(parsed, stan_data, wv = None, nt = None): # wv = None => all wavelengths, nt = None => all nights
@@ -134,15 +109,15 @@ def make_mod(parsed, stan_data, wv = None, nt = None): # wv = None => all wavele
                 parsed["est_tau4000"][this_night] * this_airmass * (stan_data["lambs"][wv]/4000.) ** parsed["est_p"][this_night]
             ))
             
-            this_model *= (stan_data["obs_exptime"][i] - 0.0192)
+            this_model *= (stan_data["obs_exptime"][i] - 0.0192 + (parsed["shutter_time_coeffs"][0] +
+                                                                   parsed["shutter_time_coeffs"][1]*stan_data["scaled_HAs"][i] +
+                                                                   parsed["shutter_time_coeffs"][2]*stan_data["scaled_HAs"][i]**2 +
+                                                                   parsed["shutter_time_coeffs"][3]*stan_data["scaled_HAs"][i]**3))
+
             the_model.append(this_model)
 
     """
         parsed["the_second_model"][i]
-        this_model *= (merged["obs_exptime"][i] + (merged["shutter_time"][0] +
-                                                   merged["shutter_time"][1]*stan_data["scaled_HAs"][i] +
-                                                   merged["shutter_time"][2]*stan_data["scaled_HAs"][i]**2 +
-                                                   merged["shutter_time"][3]*stan_data["scaled_HAs"][i]**3 - 0.0192))
     """
     the_model = array(the_model)
     if wv == None:
@@ -205,6 +180,9 @@ stan_data["obs_gray_errs"] = array(stan_data["obs_gray_errs"])
 
 print stan_data["obs_fluxes"].shape
 
+plt.plot(stan_data["shutter_HAs"], stan_data["shutter_meas"], '.')
+plt.savefig("shutter.pdf")
+plt.close()
 
 
 def add_prior(quantity, x0, dx): # x0 is mean, dx is half-width
@@ -261,6 +239,15 @@ def pullfn(*args):
         pulls = concatenate((pulls, add_prior(parsed["est_p"], -1.5, 0.5)))
         pulls = concatenate((pulls, parsed["flat_terms"].flatten()/0.1))
 
+
+
+    shutter_model = (parsed["shutter_time_coeffs"][0] +
+                     parsed["shutter_time_coeffs"][1]*stan_data["shutter_HAs"] +
+                     parsed["shutter_time_coeffs"][2]*stan_data["shutter_HAs"]**2 +
+                     parsed["shutter_time_coeffs"][3]*stan_data["shutter_HAs"]**3)
+
+
+    pulls = concatenate((pulls, (stan_data["shutter_meas"] - shutter_model)/0.006))
     
     return pulls.flatten()
 
@@ -271,6 +258,7 @@ def get_miniscale_dict():
     miniscale["est_standards"] = zeros([stan_data["n_standard"], stan_data["n_lamb"]], dtype=float64)
     miniscale["est_standards_gray"] = zeros(stan_data["n_standard"], dtype=float64)
     miniscale["est_grays"] = zeros(stan_data["n_obs"], dtype=float64)
+    miniscale["shutter_time_coeffs"] = zeros(4, dtype=float64)
 
     miniscale["est_ray"] = 0
     miniscale["est_o2"] = 0
@@ -310,6 +298,7 @@ ministart["est_o3"] = [0.8]*stan_data["n_night"]
 ministart["est_tau4000"] = [0.05]*stan_data["n_night"]
 ministart["est_p"] = [-1.5]*stan_data["n_night"]
 ministart["flat_terms"] = zeros([5, stan_data["n_lamb"]], dtype=float64)
+ministart["shutter_time_coeffs"] = zeros(4, dtype=float64)
 
 make_pulls(ministart, global_iter = 0)
 P = unparseP(ministart)
@@ -373,12 +362,15 @@ for global_iter in range(1,30):
     else:
         miniscale["est_grays"][:4] += 1
 
+    miniscale["shutter_time_coeffs"] += 1
+
     for i in range(stan_data["n_standard"])*(1 - quick_test) + [0, 1, 2]*quick_test:
         if list(stan_data["nonfund_stand_inds"]).count(i):
             miniscale["est_standards_gray"][i] = 1.
 
     miniscale = unparseP(miniscale)
     P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [None, None, 1], verbose = True, maxiter = 2, pool = pool)
+    # Note: the binning implies that the shutter measurements are given more weight than in other fits.
 
     make_pulls(parseP(P, stan_data), global_iter = global_iter, suffix = "A")
 
