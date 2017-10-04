@@ -538,6 +538,7 @@ def read_data():
         stan_data["obs_fundstandard"].append(flux)
 
     stan_data = get_ES_XCYC_of_lamb(stan_data, aux_info)
+    stan_data = get_dxdy_of_lamb(stan_data, aux_info)
     for key in ["ES_XC", "ES_YC"]:
         save_img(stan_data[key], key + ".fits")
 
@@ -841,3 +842,37 @@ def get_ES_XCYC_of_lamb(stan_data, aux_info):
     stan_data["ES_YC"] = array(stan_data["ES_YC"])
 
     return stan_data
+
+def get_dxdy_of_lamb(stan_data, aux_info):
+    (x1d, y1d, pltz) = pickle.load(open("../blue_dx.pickle", 'rb'))
+    ifndxdy_blue = RectBivariateSpline(x1d, y1d, pltz, kx = 1, ky = 1)
+
+    (x1d, y1d, pltz) = pickle.load(open("../red_dy.pickle", 'rb'))
+    ifndxdy_red = RectBivariateSpline(x1d, y1d, pltz, kx = 1, ky = 1)
+
+
+    stan_data["obs_dxdy"] = []
+
+    tmpxs = []
+    tmpys = []
+    for i in range(len(aux_info["ALTITUDE"])):
+        tmpx = cos(aux_info["ALTITUDE"][i]/57.2957795)*cos(aux_info["AZIMUTH"][i]/57.2957795)
+        tmpy = cos(aux_info["ALTITUDE"][i]/57.2957795)*sin(aux_info["AZIMUTH"][i]/57.2957795)
+        
+        this_dxdy = []
+        for ind in range(len(stan_data["lambs"])):
+            if ind < len(aux_info["blue_lambs"]):
+                this_dxdy.append(float(ifndxdy_blue(tmpx, tmpy)))
+            else:
+                this_dxdy.append(float(ifndxdy_red(tmpx, tmpy)))
+
+        stan_data["obs_dxdy"].append(this_dxdy)
+        
+    stan_data["obs_dxdy"] = array(stan_data["obs_dxdy"])
+    stan_data["obs_dxdy"] -= median(stan_data["obs_dxdy"], axis = 0)
+    
+    save_img(stan_data["obs_dxdy"], "obs_dxdy.fits")
+    return stan_data
+
+
+    
