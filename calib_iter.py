@@ -31,11 +31,14 @@ def unparseP(parsed):
     P = append(P, parsed["est_ray"])
     P = append(P, parsed["est_o2"])
     
-    for key in ["est_h2o", "est_o3", "est_tau4000", "est_p"]:
+    for key in ["est_h2o", "est_o3", "est_tau4000"] + ["est_p"]*p_per_night:
         P = concatenate((P, parsed[key]))
+    if 1 - p_per_night:
+        P = append(P, parsed["est_p"])
     
     for i in range(5):
         P = concatenate((P, parsed["flat_terms"][i]))
+    P = concatenate((P, parsed["dxdy_control"]))
 
     return P
 
@@ -69,15 +72,23 @@ def parseP(P, stan_data):
     parsed["est_o2"] = P[ind]
     ind += 1
 
-    for key in ["est_h2o", "est_o3", "est_tau4000", "est_p"]:
+    for key in ["est_h2o", "est_o3", "est_tau4000"] + ["est_p"]*p_per_night:
         parsed[key] = P[ind:ind+stan_data["n_night"]]
         ind += stan_data["n_night"]
+
+    if 1 - p_per_night:
+        parsed["est_p"] = P[ind]
+        ind += 1
 
     parsed["flat_terms"] = []
     for i in range(5):
         parsed["flat_terms"].append(P[ind: ind+stan_data["n_lamb"]])
         ind += stan_data["n_lamb"]
     parsed["flat_terms"] = array(parsed["flat_terms"])
+    
+    parsed["dxdy_control"] = P[ind:ind + stan_data["n_obs"]]
+    ind += stan_data["n_obs"]
+
 
     return parsed
 
@@ -93,6 +104,11 @@ def make_mod(parsed, stan_data, wv = None, nt = None): # wv = None => all wavele
         this_XC = stan_data["ES_XC"][i][wv]
         this_YC = stan_data["ES_YC"][i][wv]
 
+        if p_per_night:
+            this_p = parsed["est_p"][this_night]
+        else:
+            this_p = parsed["est_p"]
+
         if this_night == nt or nt == None:
             this_model =  (parsed["est_standards"][this_stand][wv]) * 10.**(-0.4*(
                 parsed["est_standards_gray"][this_stand] +
@@ -101,12 +117,14 @@ def make_mod(parsed, stan_data, wv = None, nt = None): # wv = None => all wavele
                 parsed["flat_terms"][0][wv]*this_XC + parsed["flat_terms"][1][wv]*this_XC**2. +
                 parsed["flat_terms"][2][wv]*this_YC + parsed["flat_terms"][3][wv]*this_YC**2. +
                 parsed["flat_terms"][4][wv]*this_YC*this_XC +
-                
+
+                parsed["dxdy_control"][wv]*stan_data["obs_dxdy"][i] + 
+
                 stan_data["h2o_template"][wv] * (parsed["est_h2o"][this_night] * this_airmass) ** stan_data["h2o_power"][wv] +
                 stan_data["o2_template"][wv] * (parsed["est_o2"] * this_airmass) ** stan_data["o2_power"][wv] +
                 stan_data["o3_template"][wv] * this_airmass * parsed["est_o3"][this_night] +
                 stan_data["rayleigh_template"][wv] * this_airmass * parsed["est_ray"] +
-                parsed["est_tau4000"][this_night] * this_airmass * (stan_data["lambs"][wv]/4000.) ** parsed["est_p"][this_night]
+                parsed["est_tau4000"][this_night] * this_airmass * (stan_data["lambs"][wv]/4000.) ** this_p
             ))
             
             this_model *= (stan_data["obs_exptime"][i] - 0.0192 + (parsed["shutter_time_coeffs"][0] +
@@ -160,6 +178,8 @@ def make_mod(parsed, stan_data, wv = None, nt = None): # wv = None => all wavele
 
 
 quick_test = int(sys.argv[1])
+p_per_night = int(sys.argv[2])
+
 print "Loading...", time.asctime()
 (stan_data, settings, aux_info) = pickle.load(open("save.pickle", 'rb'))
 print "Loaded", time.asctime()
@@ -211,7 +231,7 @@ def pullfn(*args):
             if binpulls:
                 newpulls = zeros([stan_data["n_obs"], 4], dtype=float64)
                 for i in range(4):
-                    newpulls[:,i] = mean(pulls[:,i*600:(i+1)*600], axis = 1)
+                    newpulls[:,i] = mean(pulls[:,i*600:(i+1)*600], axis = 1)*sqrt(600)
                 pulls = newpulls
         else:
             assert stan_data["obs_fluxes"][:,wv].shape == the_model.shape
@@ -236,9 +256,13 @@ def pullfn(*args):
         pulls = concatenate((pulls, add_prior(parsed["est_h2o"], 0.5, 0.5)))
         pulls = concatenate((pulls, add_prior(parsed["est_o3"], 1, 0.5)))
         pulls = concatenate((pulls, add_prior(parsed["est_tau4000"], 0.05, 0.05)))
-        pulls = concatenate((pulls, add_prior(parsed["est_p"], -1.5, 0.5)))
-        pulls = concatenate((pulls, parsed["flat_terms"].flatten()/0.1))
+        if p_per_night:
+            pulls = concatenate((pulls, add_prior(parsed["est_p"], -1.5, 0.5)))
+        else:
+            pulls = append(pulls, add_prior(parsed["est_p"], -1.5, 0.5))
 
+        pulls = concatenate((pulls, parsed["flat_terms"].flatten()/0.1))
+        pulls = concatenate((pulls, parsed["dxdy_control"]/0.1));
 
 
     shutter_model = (parsed["shutter_time_coeffs"][0] +
@@ -265,8 +289,13 @@ def get_miniscale_dict():
     miniscale["est_h2o"] = [0]*stan_data["n_night"]
     miniscale["est_o3"] = [0]*stan_data["n_night"]
     miniscale["est_tau4000"] = [0]*stan_data["n_night"]
-    miniscale["est_p"] = [0]*stan_data["n_night"]
+    if p_per_night:
+        miniscale["est_p"] = [0]*stan_data["n_night"]
+    else:
+        miniscale["est_p"] = 0
+
     miniscale["flat_terms"] = zeros([5, stan_data["n_lamb"]], dtype=float64)
+    miniscale["dxdy_control"] = zeros(stan_data["n_obs"], dtype=float64)
 
     return miniscale
 
@@ -296,8 +325,13 @@ ministart["est_o2"] = 1.
 ministart["est_h2o"] = [0.5]*stan_data["n_night"]
 ministart["est_o3"] = [0.8]*stan_data["n_night"]
 ministart["est_tau4000"] = [0.05]*stan_data["n_night"]
-ministart["est_p"] = [-1.5]*stan_data["n_night"]
+if p_per_night:
+    ministart["est_p"] = [-1.5]*stan_data["n_night"]
+else:
+    ministart["est_p"] = -1.5
+
 ministart["flat_terms"] = zeros([5, stan_data["n_lamb"]], dtype=float64)
+ministart["dxdy_control"] = zeros(stan_data["n_obs"], dtype=float64)
 ministart["shutter_time_coeffs"] = zeros(4, dtype=float64)
 
 make_pulls(ministart, global_iter = 0)
@@ -322,6 +356,7 @@ for global_iter in range(1,30):
 
         miniscale["est_standards"] = array(miniscale["est_standards"])
         miniscale["flat_terms"][:,wv] = 1.
+        miniscale["dxdy_control"][wv] = 1.
         miniscale = unparseP(miniscale)
     
         P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [wv, None, 0], verbose = False, maxiter = 2, pool = pool)
@@ -340,7 +375,8 @@ for global_iter in range(1,30):
         miniscale["est_h2o"][nt] = 1.
         miniscale["est_o3"][nt] = 1.
         miniscale["est_tau4000"][nt] = 1.
-        miniscale["est_p"][nt] = 1.
+        if p_per_night:
+            miniscale["est_p"][nt] = 1.
         
         miniscale = unparseP(miniscale)
     
@@ -351,6 +387,8 @@ for global_iter in range(1,30):
 
     miniscale["est_ray"] = 1
     miniscale["est_o2"] = 1
+    if 1 - p_per_night:
+        miniscale["est_p"] = 1
 
     miniscale = unparseP(miniscale)
     P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [None, None, 0], verbose = False, maxiter = 2)
