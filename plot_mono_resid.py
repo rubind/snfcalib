@@ -146,7 +146,7 @@ else:
 
 print "lmin, lmax", lmin, lmax
 
-plot_resid_waves = [0, 720, 760, 780]
+plot_resid_waves = [0, 720, 760, 780, 2040]
 
 print "Loading save.pickle..."
 (stan_data, settings, aux_info) = pickle.load(open( "save.pickle", "rb" ) )
@@ -184,15 +184,13 @@ label_inds = list(around(linspace(0, nwave - 1, 5.)))
 
 scaled_waves = (waves - waves.min())/(waves.max() - waves.min())
 
-all_wave_model = zeros([stan_data["n_obs"], nwave], dtype=float64)
-
 stan_data["obs_errs"] = 2.5/log(10.) * stan_data["obs_errs"]/stan_data["obs_fluxes"]
 stan_data["obs_fluxes"] = -2.5*log10(stan_data["obs_fluxes"])
 
 all_wave_data = array(stan_data["obs_fluxes"])[:,::skip]
 all_wave_unc = array(stan_data["obs_errs"])[:,::skip]
 
-print all_wave_model.shape
+
 print all_wave_data.shape
 
 thread_count = 12
@@ -226,11 +224,17 @@ if reread:
 else:
     combined_merged = pickle.load(open("combined_merged.pickle", 'rb'))
 
-all_wave_resid = all_wave_data - transpose(combined_merged["the_model"][:,0])
+all_wave_model = transpose(combined_merged["the_model"][:,0])
+all_wave_resid = all_wave_data - all_wave_model
 
+
+all_wave_calib = transpose(combined_merged["est_calibs"][:,0])
+all_wave_atmk = transpose(combined_merged["atm_k"][:,0])
 
 save_img(all_wave_model, "all_wave_model.fits")
 save_img(all_wave_data, "all_wave_data.fits")
+save_img(all_wave_calib, "all_wave_calib.fits")
+save_img(all_wave_atmk, "all_wave_atmk.fits")
 
 
 plt.figure()
@@ -305,9 +309,9 @@ aux_info["JDmod365.24"] = array(aux_info["JD"]) % 365.24
 aux_info["JD_cent"] = array(aux_info["JD"]) - median(aux_info["JD"])
 
 keys_to_plot = ["ALTITUDE", "AZIMUTH", "HA", "JD_cent", "JDmod365.24",
-                "ES_CHI2_B", "ES_CHI2_R", 
+                "ES_CHI2_B", "ES_CHI2_R", "EFFTIME",
                 "XC", "YC", "HUMIDITY", "WINDSPD", "WINDDIR", "TINSID", "TOUTSD", "INSTTEMP",
-                "ES_XC_B", "ES_XC_R",
+                "ES_XC_B", "ES_XC_R",# "DICHR_NT", "DICHR_DF",
                 "OFFMASK1", "OFFMASK2", "SIGMASK", "ARCOFF", "ARCSCA", "SCIOFF", "SCISCA", "SATURAT1", "SATURAT2",
                 "ES_YC_B", "ES_YC_R", "ES_XY_B", "ES_XY_R",
                 "ES_E0_B", "ES_E0_R", "ES_A0_B", "ES_A0_R",
@@ -512,20 +516,25 @@ for robust in [1, 0]:
             xscatter = 0.125
             xlimrange = [-10, 10]
         else:
-            x = array(aux_info[key])
+            x = array(aux_info[key], dtype=float64)
         
-            good_inds = where(1 - equal(x, None))
+            good_inds = where(1 - equal(x, None) - isnan(x) + isinf(x))
+
             x = x[good_inds]
 
-            xscatter = (x.max() - x.min())/60.
-            xlimrange = [1e100, -1e100]
-            the_bins = linspace(array(x).min()*0.99, array(x).max()*1.01, 15)
-
-            iter_count = 0
-            while sum(x > the_bins[1])/float(sum(x < the_bins[1])) < 0.6:
-                iter_count += 1
-                the_bins = linspace(array(x).min()*0.99, array(x).max()*1.01, 15*2.**iter_count)
-                xscatter /= 2.
+            if len(x) > 0:
+                xscatter = (x.max() - x.min())/60.
+                xlimrange = [1e100, -1e100]
+                the_bins = linspace(x.min()*0.99, x.max()*1.01, 15)
+                
+                iter_count = 0
+                while (sum(x > the_bins[1])/float(sum(x < the_bins[1])) < 0.6) and (iter_count < 10):
+                    iter_count += 1
+                    the_bins = linspace(array(x).min()*0.99, array(x).max()*1.01, 15*2.**iter_count)
+                    xscatter /= 2.
+            else:
+                print "No good values of x!", key, list(x)
+                assert 0
 
 
         plt.figure(1, figsize = (16*1.5**iter_count, 24))
@@ -606,7 +615,7 @@ for robust in [1, 0]:
 
             if plot_resid_waves.count(pickle_inds[i]) and robust == 1:
                 plt.figure(2)
-                plt.subplot(4,2,1+2*plot_resid_waves.index(pickle_inds[i]))
+                plt.subplot(len(plot_resid_waves),2,1+2*plot_resid_waves.index(pickle_inds[i]))
                 if len(shortinds[0]) > 0:
                     plt.plot(array(x)[shortinds], array(y)[shortinds], '.', color = 'cyan')
                     binx, biny, bindisp, bindy = bin_points(array(x)[shortinds], array(y)[shortinds], bins = the_bins, robust = robust)
@@ -616,7 +625,7 @@ for robust in [1, 0]:
                 plt.axhline(0)
 
                 print "array(y)[longinds]", list(array(y)[longinds])
-                plt.subplot(4,2,2+2*plot_resid_waves.index(pickle_inds[i]))
+                plt.subplot(len(plot_resid_waves),2,2+2*plot_resid_waves.index(pickle_inds[i]))
                 if len(longinds[0]) > 0:
                     plt.plot(array(x)[longinds], array(y)[longinds], '.', color = 'cyan')
                     binx, biny, bindisp, bindy = bin_points(array(x)[longinds], array(y)[longinds], bins = the_bins, robust = robust)
@@ -703,6 +712,7 @@ plt.xticks(arange(plt.xlim()[0], plt.xlim()[1]))
 plt.savefig("resid_vs_JD.pdf", bbox_inches = 'tight')
 plt.close()
 
+"""
 plt.figure(figsize = (24, 24))
 for i in range(len(keys_to_plot)):
     plt.subplot(ceil(sqrt(len(keys_to_plot))), ceil(sqrt(len(keys_to_plot))), i+1)
@@ -712,34 +722,40 @@ for i in range(len(keys_to_plot)):
 plt.savefig("grid_of_independent.png", bbox_inches = 'tight')
 plt.close()
 
+"""
+
 
 if len(all_wave_resid[0]) < 25:
-    possible_bad_spectra_inds = []
-    print "Possibly bad:"
-    for i in range(len(all_wave_resid)):
-        good_inds = where(1 - isnan(all_wave_resid[i]) - isinf(all_wave_resid[i]))
-        if abs(median(all_wave_resid[i][good_inds])) > 0.25:
-            possible_bad_spectra_inds.append(i)
-            print str(aux_info["blue_files"][i]).split("/")[-1]
-            print str(aux_info["red_files"][i]).split("/")[-1]
-        elif abs(median(all_wave_resid[i][good_inds])) > 0.2:
-            print "0.2, not 0.25:"
-            print str(aux_info["blue_files"][i]).split("/")[-1]
-            print str(aux_info["red_files"][i]).split("/")[-1]
 
-    print "Looking for bad wavelengths:"
+    for overall_threshold, wavelength_threshold in [[0.25, 0.35], [0.5, 0.7], [1., 1.4], [2., 2.8]]:
+
+        fbad = open("possible_bad_" + str(int(overall_threshold*100)) + ".txt", 'w')
+
+        possible_bad_spectra_inds = []
+        print "Possibly bad:"
+        for i in range(len(all_wave_resid)):
+            good_inds = where(1 - isnan(all_wave_resid[i]) - isinf(all_wave_resid[i]))
+            if abs(median(all_wave_resid[i][good_inds])) > overall_threshold:
+                possible_bad_spectra_inds.append(i)
+                fbad.write(str(aux_info["blue_files"][i]).split("/")[-1] + '\n')
+                fbad.write(str(aux_info["red_files"][i]).split("/")[-1] + '\n')
+            
+        print "Looking for bad wavelengths:"
     
-    for i in range(len(all_wave_resid)):
-        blue_inds = where((array(waves) < 5100.)*(1 - isnan(all_wave_resid[i]) - isinf(all_wave_resid[i])))
-        tmp_resid = sort(abs(all_wave_resid[i][blue_inds]))
-        if len(tmp_resid) > 2 and tmp_resid[-2] > 0.35:
-            print aux_info["blue_files"][i].split("/")[-1]
-        red_inds = where((array(waves) >= 5100.)*(1 - isnan(all_wave_resid[i]) - isinf(all_wave_resid[i])))
-        tmp_resid = sort(abs(all_wave_resid[i][red_inds]))
-        if len(tmp_resid) > 2 and tmp_resid[-2] > 0.35:
-            print aux_info["red_files"][i].split("/")[-1]
+        for i in range(len(all_wave_resid)):
+            blue_inds = where((array(waves) < 5100.)*(1 - isnan(all_wave_resid[i]) - isinf(all_wave_resid[i])))
+            tmp_resid = sort(abs(all_wave_resid[i][blue_inds]))
+            if len(tmp_resid) > 2 and tmp_resid[-2] > 0.35:
+                fbad.write(aux_info["blue_files"][i].split("/")[-1] + '\n')
+            red_inds = where((array(waves) >= 5100.)*(1 - isnan(all_wave_resid[i]) - isinf(all_wave_resid[i])))
+            tmp_resid = sort(abs(all_wave_resid[i][red_inds]))
+            if len(tmp_resid) > 2 and tmp_resid[-2] > 0.35:
+                fbad.write(aux_info["red_files"][i].split("/")[-1] + '\n')
+
+        fbad.close()
 
 
+    """
     possible_bad_spectra_mask = where([possible_bad_spectra_inds.count(i) for i in range(len(all_wave_resid))])
 
 
@@ -765,5 +781,7 @@ if len(all_wave_resid[0]) < 25:
 
             pdf.savefig(plt.gcf())
     pdf.close()            
-            
+    """
+
 print "Done!"
+commands.getoutput('echo "Done plotting" | mailx -s "Done" davidrubinlbl@gmail.com')

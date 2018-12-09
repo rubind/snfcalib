@@ -4,7 +4,7 @@ from FileRead import readcol, writecol
 import sys
 from copy import deepcopy
 import glob
-from scipy.interpolate import interp1d
+from scipy.interpolate import interp1d, RectBivariateSpline
 import time
 import cPickle as pickle
 import commands
@@ -237,6 +237,7 @@ def select_nights_and_files(settings):
                    "ES_XY_B", "ES_XY_R", "ES_E0_B", "ES_E0_R",
                    "ES_A0_B", "ES_A0_R", "ES_A1_B", "ES_A1_R",
                    "ES_A2_B", "ES_A2_R", "SEEING_B", "SEEING_R",
+                   "DICHR_NT", "DICHR_DF",
                    "HUMIDITY", "WINDSPD", "WINDDIR", "INSTTEMP", "TINSID", "TOUTSD",
                    "OFFMASK1", "OFFMASK2", "SIGMASK", "ARCOFF", "ARCSCA", "SCIOFF", "SCISCA", "SATURAT1", "SATURAT2",
                    "ES_SFLUX_B", "ES_SFLUX_R", "ES_TFLUX_B", "ES_TFLUX_R",

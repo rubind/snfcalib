@@ -49,6 +49,7 @@ data {
     real atm_k_B13_noaero;
 
     int n_shutter;
+    int apply_shutter; // 1 -> yes. Should be 0 for later productions (e.g., 03-00).
     vector [n_shutter] shutter_HAs;
     vector [n_shutter] shutter_meas;
 }
@@ -175,7 +176,11 @@ transformed parameters {
       	    atm_term <-	obs_airmasses[i] * atm_k_B13_noaero;
         }
 
-	HA_term <- -2.5*log10(obs_exptime[i] + (shutter_time[1] + shutter_time[2]*scaled_HAs[i] + shutter_time[3]*scaled_HAs[i]^2 + shutter_time[4]*scaled_HAs[i]^3 - 0.0192));
+	if (apply_shutter == 1) {
+	    HA_term <- -2.5*log10(obs_exptime[i] + (shutter_time[1] + shutter_time[2]*scaled_HAs[i] + shutter_time[3]*scaled_HAs[i]^2 + shutter_time[4]*scaled_HAs[i]^3 - 0.0192));
+        } else {
+            HA_term <- -2.5*log10(obs_exptime[i]);
+        }
 
         the_model[i] <- est_standards[obs_standards[i] + 1] + est_calibs[obs_nights[i] + 1] +
 		     	HA_term + HA_control + flat_term + JD_term + seeing_term + XY_term + dxdy_term + SFLUX_term + 
@@ -223,6 +228,12 @@ model {
             atm_k[i] ~ cauchy(atm_k_0[obs_seasons[i] + 1], atm_k_sig[obs_seasons[i] + 1]);
         }
     }
+    if (hierch_atm == 3) {
+        for (i in 1:n_night) {
+            atm_k[i] ~ lognormal(log(atm_k_0[obs_seasons[i] + 1]), atm_k_sig[obs_seasons[i] + 1]/atm_k_0[obs_seasons[i] + 1]);
+	}
+    }
+
 
     atm_k_0 ~ normal(0.3, 0.3);
     atm_k_sig ~ normal(0.03, 0.03);

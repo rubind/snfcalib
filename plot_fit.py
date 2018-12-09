@@ -55,6 +55,7 @@ for fl, clr in zip(sys.argv[2:], clrs):
         if compare_with_init:
             init_stand = aux_info["initial_standards"][aux_info["standard_names"][i]]
             
+            orig = []
             for j in range(len(x)):
                 ind = argmin(abs(x[j] - stan_data["lambs"]))
                 assert abs(x[j] - stan_data["lambs"][ind]) < 0.1

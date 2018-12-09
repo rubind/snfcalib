@@ -98,7 +98,8 @@ parser.add_argument("--atmlim", help="Min atmospheric extinction/airmass", type=
 parser.add_argument("--nseason", help="Number of seasons for atmosphere", type=int, default=1)
 parser.add_argument("--fitatm", help="Fit for atmosphere. 1=Yes, 0=B13, -1=B13 No Aerosols", type=int, default=1)
 parser.add_argument("--fitdxdy", help="Fit Red dx and Blue dx", type=int, default = 0)
-
+parser.add_argument("--lightpickles", help="Just save median for each parameter", type=int, default = 0)
+parser.add_argument("--applyshutter", help="Apply shutter latency model. Should be 0 for newer productions, e.g., 03-00", type = int, default = 0)
 
 opts = parser.parse_args()
 
@@ -110,7 +111,7 @@ ind = opts.ind
 
 assert opts.fitsflux == 0
 assert opts.fitxy == 0
-assert opts.fitseeing == 0
+
 
 commands.getoutput("mkdir standards_txt")
 commands.getoutput("mkdir pickle_files")
@@ -148,6 +149,7 @@ stan_data["fit_for_XY"] = opts.fitxy
 stan_data["fit_for_SFLUX"] = opts.fitsflux
 stan_data["fit_for_atm"] = opts.fitatm
 stan_data["fit_for_dxdy"] = opts.fitdxdy
+stan_data["apply_shutter"] = opts.applyshutter
 
 
 for key in ["obs_fluxes", "obs_errs", "obs_fundstandard"]:
@@ -162,7 +164,7 @@ if len(low_SN_inds[0]) > 0:
     assert 0
 
 stan_data["obs_errs"] = 2.5/log(10.) * stan_data["obs_errs"]/stan_data["obs_fluxes"]
-inds = where(isnan(stan_data["obs_errs"]) + isinf(stan_data["obs_errs"]) + (stan_data["obs_exptime"] < 0.2))
+inds = where((stan_data["obs_fluxes"] <= 0) + isnan(stan_data["obs_fluxes"]) + isinf(stan_data["obs_fluxes"]) + isnan(stan_data["obs_errs"]) + isinf(stan_data["obs_errs"]) + (stan_data["obs_exptime"] < 0.2))
 stan_data["obs_fluxes"] = -2.5*log10(stan_data["obs_fluxes"])
 
 stan_data["obs_errs"][inds] = 100
@@ -322,8 +324,18 @@ fit = pystan.stan(file=stanfl, data=stan_data,
               refresh = 10)
 
 fit_params = fit.extract(permuted=True)
-if ind % 20 == 0:
-    pickle.dump(fit_params, open("pickle_files/pickle_%04i_wv=%.3f%s.txt" % (ind, stan_data["lambs"][ind], opts.suff), 'wb'))
+
+
+if opts.lightpickles == 0:
+    if ind % 20 == 0:
+        pickle.dump(fit_params, open("pickle_files/pickle_%04i_wv=%.3f%s.txt" % (ind, stan_data["lambs"][ind], opts.suff), 'wb'))
+else:
+    light_params = {}
+    for key in fit_params:
+        light_params[key] = array([median(fit_params[key], axis = 0)])
+    
+    pickle.dump(light_params, open("pickle_files/pickle_%04i_wv=%.3f%s.txt" % (ind, stan_data["lambs"][ind], opts.suff), 'wb'))
+
 
 est_standards = 10.**(-0.4*fit_params["est_standards"])
 

@@ -15,6 +15,7 @@ from DavidsNM import save_img, miniNM_new, miniLM_new
 from FileRead import readcol
 import sys
 import multiprocessing as mp
+import gzip
 
 def unparseP(parsed):
     P = array([], dtype=float64)
@@ -37,8 +38,12 @@ def unparseP(parsed):
         P = append(P, parsed["est_p"])
     
     for i in range(5):
-        P = concatenate((P, parsed["flat_terms"][i]))
-    P = concatenate((P, parsed["dxdy_control"]))
+        P = concatenate((P, parsed["flat_terms"][0][i]))
+    for i in range(5):
+        P = concatenate((P, parsed["flat_terms"][1][i]))
+
+    P = concatenate((P, parsed["dxdy_control"][0]))
+    P = concatenate((P, parsed["dxdy_control"][1]))
 
     return P
 
@@ -81,14 +86,20 @@ def parseP(P, stan_data):
         ind += 1
 
     parsed["flat_terms"] = []
-    for i in range(5):
-        parsed["flat_terms"].append(P[ind: ind+stan_data["n_lamb"]])
-        ind += stan_data["n_lamb"]
+    for j in range(2):
+        parsed["flat_terms"].append([])
+
+        for i in range(5):
+            parsed["flat_terms"][-1].append(P[ind: ind+stan_data["n_lamb"]])
+            ind += stan_data["n_lamb"]
+
     parsed["flat_terms"] = array(parsed["flat_terms"])
     
-    parsed["dxdy_control"] = P[ind:ind + stan_data["n_obs"]]
-    ind += stan_data["n_obs"]
-
+    parsed["dxdy_control"] = []
+    for j in range(2):
+        parsed["dxdy_control"].append(  P[ind:ind + stan_data["n_lamb"]]  )
+        ind += stan_data["n_lamb"]
+    parsed["dxdy_control"] = array(parsed["dxdy_control"])
 
     return parsed
 
@@ -109,16 +120,18 @@ def make_mod(parsed, stan_data, wv = None, nt = None): # wv = None => all wavele
         else:
             this_p = parsed["est_p"]
 
+        long_exp = int(stan_data["obs_gray_errs"][i] < 0.025)
+
         if this_night == nt or nt == None:
             this_model =  (parsed["est_standards"][this_stand][wv]) * 10.**(-0.4*(
                 parsed["est_standards_gray"][this_stand] +
                 parsed["est_grays"][i] +
                 
-                parsed["flat_terms"][0][wv]*this_XC + parsed["flat_terms"][1][wv]*this_XC**2. +
-                parsed["flat_terms"][2][wv]*this_YC + parsed["flat_terms"][3][wv]*this_YC**2. +
-                parsed["flat_terms"][4][wv]*this_YC*this_XC +
+                parsed["flat_terms"][long_exp,0][wv]*this_XC + parsed["flat_terms"][long_exp,1][wv]*this_XC**2. +
+                parsed["flat_terms"][long_exp,2][wv]*this_YC + parsed["flat_terms"][long_exp,3][wv]*this_YC**2. +
+                parsed["flat_terms"][long_exp,4][wv]*this_YC*this_XC +
 
-                parsed["dxdy_control"][wv]*stan_data["obs_dxdy"][i] + 
+                parsed["dxdy_control"][long_exp,wv]*stan_data["obs_dxdy"][i][wv] + 
 
                 stan_data["h2o_template"][wv] * (parsed["est_h2o"][this_night] * this_airmass) ** stan_data["h2o_power"][wv] +
                 stan_data["o2_template"][wv] * (parsed["est_o2"] * this_airmass) ** stan_data["o2_power"][wv] +
@@ -158,7 +171,7 @@ def make_mod(parsed, stan_data, wv = None, nt = None): # wv = None => all wavele
 
             for ind in inds:
                 the_model[ind] *= est_calib[i]
-    else:
+    else: # If a specific night
         inds = where(stan_data["obs_nights"] == nt)[0]
 
         if wv == None:
@@ -179,6 +192,11 @@ def make_mod(parsed, stan_data, wv = None, nt = None): # wv = None => all wavele
 
 quick_test = int(sys.argv[1])
 p_per_night = int(sys.argv[2])
+fit_for_shutter = int(sys.argv[3])
+fit_for_dxdy = int(sys.argv[4])
+
+#reject_large_pulls = int(sys.argv[5])
+
 
 print "Loading...", time.asctime()
 (stan_data, settings, aux_info) = pickle.load(open("save.pickle", 'rb'))
@@ -262,7 +280,7 @@ def pullfn(*args):
             pulls = append(pulls, add_prior(parsed["est_p"], -1.5, 0.5))
 
         pulls = concatenate((pulls, parsed["flat_terms"].flatten()/0.1))
-        pulls = concatenate((pulls, parsed["dxdy_control"]/0.1));
+        pulls = concatenate((pulls, parsed["dxdy_control"].flatten()/0.1));
 
 
     shutter_model = (parsed["shutter_time_coeffs"][0] +
@@ -294,8 +312,8 @@ def get_miniscale_dict():
     else:
         miniscale["est_p"] = 0
 
-    miniscale["flat_terms"] = zeros([5, stan_data["n_lamb"]], dtype=float64)
-    miniscale["dxdy_control"] = zeros(stan_data["n_obs"], dtype=float64)
+    miniscale["flat_terms"] = zeros([2, 5, stan_data["n_lamb"]], dtype=float64)
+    miniscale["dxdy_control"] = zeros([2, stan_data["n_lamb"]], dtype=float64)
 
     return miniscale
 
@@ -308,6 +326,7 @@ def make_pulls(parsedP, global_iter, suffix = ""):
     print "obs_fluxes", stan_data["obs_fluxes"].shape
     assert current_model.shape == stan_data["obs_fluxes"].shape
     save_img((stan_data["obs_fluxes"] - current_model)/stan_data["obs_errs"], "pulls_%03i%s.fits" % (global_iter, suffix))
+    save_img(current_model, "model_%03i%s.fits" % (global_iter, suffix))
 
 
 print time.asctime()
@@ -330,8 +349,8 @@ if p_per_night:
 else:
     ministart["est_p"] = -1.5
 
-ministart["flat_terms"] = zeros([5, stan_data["n_lamb"]], dtype=float64)
-ministart["dxdy_control"] = zeros(stan_data["n_obs"], dtype=float64)
+ministart["flat_terms"] = zeros([2, 5, stan_data["n_lamb"]], dtype=float64)
+ministart["dxdy_control"] = zeros([2, stan_data["n_lamb"]], dtype=float64)
 ministart["shutter_time_coeffs"] = zeros(4, dtype=float64)
 
 make_pulls(ministart, global_iter = 0)
@@ -342,7 +361,7 @@ print "Using initial for fundamental!!!"*10
 print time.asctime()
 
 
-for global_iter in range(1,30):
+for global_iter in range(1,300):
     wvs = range(stan_data["n_lamb"])*(1 - quick_test) + [0,1]*quick_test
 
     for wv in wvs:
@@ -355,12 +374,14 @@ for global_iter in range(1,30):
                 miniscale["est_standards"][i][wv] = 1.
 
         miniscale["est_standards"] = array(miniscale["est_standards"])
-        miniscale["flat_terms"][:,wv] = 1.
-        miniscale["dxdy_control"][wv] = 1.
+        miniscale["flat_terms"][:,:,wv] = 1.
+        if fit_for_dxdy:
+            miniscale["dxdy_control"][:,wv] = 1.
         miniscale = unparseP(miniscale)
     
-        P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [wv, None, 0], verbose = False, maxiter = 2, pool = pool)
+        P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [wv, None, 0], verbose = (wv % 20) == 0, maxiter = 2, pool = pool)
 
+    pickle.dump(parseP(P, stan_data), open("fit_results_iter=%03iA.pickle" % global_iter, 'wb'))
 
     nts = range(stan_data["n_night"])*(1 - quick_test) + [0, 1]*quick_test
 
@@ -382,6 +403,7 @@ for global_iter in range(1,30):
     
         P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [None, nt, 0], verbose = False, maxiter = 2, pool = pool)
 
+    pickle.dump(parseP(P, stan_data), open("fit_results_iter=%03iB.pickle" % global_iter, 'wb'))
 
     miniscale = get_miniscale_dict()
 
@@ -393,6 +415,7 @@ for global_iter in range(1,30):
     miniscale = unparseP(miniscale)
     P, NA, NA = miniLM_new(ministart = P, miniscale = miniscale, residfn = pullfn, passdata = [None, None, 0], verbose = False, maxiter = 2)
 
+    pickle.dump(parseP(P, stan_data), open("fit_results_iter=%03iC.pickle" % global_iter, 'wb'))
 
     miniscale = get_miniscale_dict()
     if 1 - quick_test:
@@ -400,7 +423,8 @@ for global_iter in range(1,30):
     else:
         miniscale["est_grays"][:4] += 1
 
-    miniscale["shutter_time_coeffs"] += 1
+    if fit_for_shutter:
+        miniscale["shutter_time_coeffs"] += 1
 
     for i in range(stan_data["n_standard"])*(1 - quick_test) + [0, 1, 2]*quick_test:
         if list(stan_data["nonfund_stand_inds"]).count(i):
@@ -423,6 +447,8 @@ for global_iter in range(1,30):
     pickle.dump(parseP(P, stan_data), open("fit_results_iter=%03i.pickle" % global_iter, 'wb'))
     make_pulls(parseP(P, stan_data), global_iter = global_iter)
 
+    #if reject_large_pulls and (global_iter > 1) and (global_iter % 10) == 0:
+    
 
 
 """

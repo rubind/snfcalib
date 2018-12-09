@@ -130,19 +130,15 @@ for not_robust in [0, 1]:
             else:
                 [x, y1] = readcol("../data_selection_iter=5_maxcent=4_XCYCflat/standards_txt/" + stand_name + ".txt", 'ff')
 
-            try:
-                ifn = interp1d(x, y1, kind = 'linear', bounds_error = False)
-                y = ifn(stan_data["lambs"])
-            except:
-                print "Couldn't make interpolation!"
-                y = y1
 
+            ifn = interp1d(stan_data["lambs"], parsed["est_standards"][i], kind = 'linear', bounds_error = False)
+            
             writecol("standards_txt/" + stand_name + ".txt", [stan_data["lambs"], parsed["est_standards"][i]])
 
             if len(x) > 0:
-                logratio = -2.5*log10(parsed["est_standards"][i]/y)
-                plt.plot(stan_data["lambs"], logratio, label = "-2.5*log10(" + pfl + "/mono)")
-                inds = where((stan_data["lambs"] > 5200)*(stan_data["lambs"] < 6289))
+                logratio = -2.5*log10(ifn(x)/y1)
+                plt.plot(x, logratio, label = "-2.5*log10(" + pfl + "/mono)")
+                inds = where((x > 5200)*(x < 6289))
                 mean_V = mean(logratio[inds])
                 mean_Vs[stand_name] = mean_V
                 Nobs[stand_name] = sum(array(stan_data["obs_standards"]) == i)
@@ -168,6 +164,9 @@ for not_robust in [0, 1]:
             plt.text(stdDec[ind], mean_Vs[stand_name], stand_name, fontsize = 8, rotation = 45)
     plt.xlabel("Dec")
     plt.ylabel("Mean -2.5*log10 Ratio, 5200-6289")
+
+    for val in [-0.01, 0.0, 0.01]:
+        plt.axhline(val, color = (0.8, 0.8, 0.8))
     plt.savefig("V_diff_vs_Dec" + not_robust*"_not_robust" + ".pdf", bbox_inches = 'tight')
     plt.close()
 
