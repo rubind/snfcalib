@@ -25,6 +25,7 @@ data {
 
     vector [n_obs] scaled_HAs;
     matrix [n_obs, 4] scaled_seeing;
+    matrix [n_obs, 3] scaled_E0;
     matrix [n_obs, 4] scaled_XY;
     matrix [n_obs, 3] scaled_SFLUX;
     vector [n_obs] JD_wrt_mid;
@@ -44,6 +45,7 @@ data {
     int fit_for_HA; // 1 -> yes
     int fit_for_atm; // 1 -> yes, 0 -> B13, -1 -> B13_noaero
     int fit_for_dxdy; // 1 -> yes
+    int fit_for_E0; //1 -> yes
 
     real atm_k_B13;
     real atm_k_B13_noaero;
@@ -52,6 +54,8 @@ data {
     int apply_shutter; // 1 -> yes. Should be 0 for later productions (e.g., 03-00).
     vector [n_shutter] shutter_HAs;
     vector [n_shutter] shutter_meas;
+
+    int log_not_linear_flux; // 1 -> log flux, 0 -> linear flux
 }
 
 
@@ -97,6 +101,7 @@ parameters {
     vector [4] seeing_pars [n_exptime_cat];
     vector [4] XY_pars [n_exptime_cat];
     vector [3] SFLUX_pars[n_exptime_cat];
+    vector [3] E0_pars [n_exptime_cat];
 }
 
 transformed parameters {
@@ -107,6 +112,7 @@ transformed parameters {
     real HA_control;
     real JD_term;
     real seeing_term;
+    real E0_term;
     real XY_term;
     real dxdy_term;
     real SFLUX_term;
@@ -141,6 +147,13 @@ transformed parameters {
         } else {
 	    seeing_term <- 0;
         }
+
+        if (fit_for_E0 == 1) {
+            E0_term <- E0_pars[obs_exptime_cat[i] + 1]' * scaled_E0[i]';
+        } else {
+            E0_term <- 0;
+        }
+
 
 	if (fit_for_HA == 1) {
 	    HA_control <- HA_control_pars[1]*scaled_HAs[i] + HA_control_pars[2]*scaled_HAs[i]^2 + HA_control_pars[3]*scaled_HAs[i]^3;
@@ -182,9 +195,15 @@ transformed parameters {
             HA_term <- -2.5*log10(obs_exptime[i]);
         }
 
-        the_model[i] <- est_standards[obs_standards[i] + 1] + est_calibs[obs_nights[i] + 1] +
-		     	HA_term + HA_control + flat_term + JD_term + seeing_term + XY_term + dxdy_term + SFLUX_term + 
-		        atm_term;
+        if (log_not_linear_flux == 1) {
+            the_model[i] <- est_standards[obs_standards[i] + 1] + est_calibs[obs_nights[i] + 1] +
+        		    HA_term + HA_control + flat_term + JD_term + seeing_term + XY_term + dxdy_term + SFLUX_term + E0_term +
+		            atm_term;
+        } else {
+            the_model[i] <- est_standards[obs_standards[i] + 1] * 10^(-0.4*(est_calibs[obs_nights[i] + 1] +
+                            HA_term + HA_control + flat_term + JD_term + seeing_term + XY_term + dxdy_term + SFLUX_term + E0_term +
+                            atm_term));
+        }
 
         //print ("est s", est_standards[obs_standards[i] + 1], obs_standards[i]);
       	//print ("est c", est_calibs[obs_nights[i] + 1]);
@@ -197,13 +216,14 @@ transformed parameters {
 model {
 
     for (i in 1:n_obs) {
-    	if (obs_errs[i] < 1) {
+    	if ((obs_errs[i] < 1) && (log_not_linear_flux == 1)) {
             if (uncertainty_model == 0) {
                 obs_fluxes[i] ~ normal(the_model[i], sqrt(obs_errs[i]^2 + err_sig[obs_exptime_cat[i] + 1]^2));
             }
             if (uncertainty_model == 1) {
 	    	obs_fluxes[i] ~ student_t(err_nu[obs_exptime_cat[i] + 1], the_model[i], sqrt(obs_errs[i]^2 + err_sig[obs_exptime_cat[i] + 1]^2));
             }
+
             if (uncertainty_model == 2) {
                 increment_log_prob(log_sum_exp(  log(1 - out_frac[obs_exptime_cat[i] + 1]) + normal_log(obs_fluxes[i], the_model[i], sqrt(obs_errs[i]^2 + sig_in[obs_exptime_cat[i] + 1]^2)),
 	       	 			         log(out_frac[obs_exptime_cat[i] + 1]) + normal_log(obs_fluxes[i], the_model[i] + out_mean[obs_exptime_cat[i] + 1], sqrt(obs_errs[i]^2 + sig_out[obs_exptime_cat[i] + 1]^2))   ));
@@ -213,6 +233,10 @@ model {
             }
 
         }
+        if (log_not_linear_flux == 0) {
+            obs_fluxes[i] ~ student_t(err_nu[obs_exptime_cat[i] + 1], the_model[i], sqrt(obs_errs[i]^2 + (the_model[i]*err_sig[obs_exptime_cat[i] + 1])^2));
+        }
+
     }
 
     if (hierch_atm == 0) {
@@ -250,14 +274,19 @@ model {
         shutter_meas[i] ~ normal(shutter_time[1] + shutter_time[2]*shutter_HAs[i] + shutter_time[3]*shutter_HAs[i]^2 + shutter_time[4]*shutter_HAs[i]^3, 0.006);
     }
 
-    est_calibs ~ normal(0, 10);
-    est_standards_par ~ normal(0, 10);
-    
+    if (log_not_linear_flux == 1) {
+        est_calibs ~ normal(0, 10);
+        est_standards_par ~ normal(0, 10);
+    } else {
+        est_calibs ~ normal(-2, 4);
+    }
+
     out_mean ~ normal(0, 0.1);
 
     for (i in 1:n_exptime_cat) {
         XC_pars[i] ~ normal(0, 0.1);
         seeing_pars[i] ~ normal(0, 0.05);
+        E0_pars[i] ~ normal(0, 0.05);
 	XY_pars[i] ~ normal(0, 0.05);
         SFLUX_pars[i] ~ normal(0, 0.05);
     }
