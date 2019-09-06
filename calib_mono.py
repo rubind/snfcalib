@@ -75,11 +75,89 @@ def get_SFLUX_basis():
 
     return ifns
 
-            
 
-if commands.getstatusoutput("ls save.pickle")[0] != 0:
-    print "Couldn't find save.pickle!"
-    assert 0
+def get_basis(nodes, zero_ind, kind = 'quadratic', plot_name = "basis.pdf"):
+    ifns = []
+
+    for i in range(len(nodes)):
+        if i != zero_ind:
+            ytmp = zeros(len(nodes),dtype=float64)
+            ytmp[i] = 1
+
+            ifns.append(interp1d(nodes, ytmp,kind = kind, fill_value = 0, bounds_error =False))
+            plot_x = linspace(nodes[0], nodes[-1], 100)
+            plt.plot(plot_x, ifns[-1](plot_x))
+    plt.savefig(plot_name)
+    plt.close()
+
+    return ifns
+
+
+def initfn():
+    print "Running initfn! lognotlinearflux SNIFS_in_counts", opts.lognotlinearflux, settings["SNIFS_in_counts"]
+
+    if opts.lognotlinearflux == 0:
+        est_standards_par = []
+        
+        for i in range(stan_data["n_standard"]):
+            if stan_data["nonfund_stand_inds"].count(i):
+                print aux_info["standard_names"][i], " is not fundamental"
+                est_standards_par.append(   (aux_info["initial_standards"][aux_info["standard_names"][i]])[ind]   )
+
+        
+        return dict(est_standards_par = est_standards_par,
+                    est_calibs = random.normal(size = stan_data["n_night"])*0.5 - 2.,
+                    d_calib_d_JD = zeros(stan_data["n_night"], dtype=float64),
+                    sigma_d_calib_d_JD = 0.01,
+                    atm_k = [0.15]*stan_data["n_night"],
+                    atm_k_0 = [0.15]*stan_data["n_season"],
+                    atm_k_sig = [0.05]*stan_data["n_season"],
+                    shutter_time = zeros(4, dtype=float64),
+                    HA_control_pars = zeros(3, dtype=float64),
+                    out_frac = [0.05]*stan_data["n_exptime_cat"],
+                    out_mean = [0.0]*stan_data["n_exptime_cat"],
+                    sig_in = [0.02]*stan_data["n_exptime_cat"],
+                    sig_out = [0.2]*stan_data["n_exptime_cat"],
+                    err_sig = [0.02]*stan_data["n_exptime_cat"],
+                    err_nu = 8. + random.random(size = stan_data["n_exptime_cat"]),
+                    XC_pars = zeros([stan_data["n_exptime_cat"], 5], dtype=float64),
+                    dxdy_control = 0.,
+                    seeing_pars = zeros([stan_data["n_exptime_cat"], 4], dtype=float64),
+                    XY_pars = zeros([stan_data["n_exptime_cat"], 4], dtype=float64),
+                    SFLUX_pars = zeros([stan_data["n_exptime_cat"], 3], dtype=float64)
+                    )
+    else:
+        assert settings["SNIFS_in_counts"] == 0
+        est_standards_par = []
+
+        for i in range(stan_data["n_standard"]):
+            if stan_data["nonfund_stand_inds"].count(i):
+                print aux_info["standard_names"][i], " is not fundamental"
+                est_standards_par.append(   -2.5*log10((aux_info["initial_standards"][aux_info["standard_names"][i]])[ind]) + random.normal()*0.01   )
+        
+        return dict(est_standards_par = est_standards_par,
+                    est_calibs = random.normal(size = stan_data["n_night"])*0.01,
+                    d_calib_d_JD = zeros(stan_data["n_night"], dtype=float64),
+                    sigma_d_calib_d_JD = 0.01,
+                    atm_k = random.normal(size = stan_data["n_night"])*0.01,
+                    atm_k_0 = [0.0]*stan_data["n_season"],
+                    atm_k_sig = [0.01]*stan_data["n_season"],
+                    shutter_time = zeros(4, dtype=float64),
+                    HA_control_pars = zeros(3, dtype=float64),
+                    out_frac = [0.02]*stan_data["n_exptime_cat"],
+                    out_mean = [0.0]*stan_data["n_exptime_cat"],
+                    sig_in = [0.02]*stan_data["n_exptime_cat"],
+                    sig_out = [0.2]*stan_data["n_exptime_cat"],
+                    err_sig = [0.02]*stan_data["n_exptime_cat"],
+                    err_nu = 8. + random.random(size = stan_data["n_exptime_cat"]),
+                    XC_pars = zeros([stan_data["n_exptime_cat"], 5], dtype=float64),
+                    dxdy_control = 0.,
+                    seeing_pars = zeros([stan_data["n_exptime_cat"], 4], dtype=float64),
+                    XY_pars = zeros([stan_data["n_exptime_cat"], 4], dtype=float64),
+                    SFLUX_pars = zeros([stan_data["n_exptime_cat"], 3], dtype=float64)
+                    )
+
+
 
 parser = argparse.ArgumentParser()
 
@@ -89,7 +167,9 @@ parser.add_argument("--uncmod", help="Uncertainty Model: 1=Student's t, 2=Mixtur
 parser.add_argument("--fitflat", help="Fit for Flat-Field", type=int, default = 0)
 parser.add_argument("--fitnight", help="Fit for Night Slope", type=int, default = 0)
 parser.add_argument("--fitxy", help="Fit for XY", type=int, default = 0)
+parser.add_argument("--iter", help="Number of of iterations", type=int, default = 2000)
 parser.add_argument("--fitseeing", help="Fit for Seeing", type=int, default = 0)
+parser.add_argument("--fitE0", help="Fit for E0", type=int, default = 0)
 parser.add_argument("--fitsflux", help="Fit for SfLUX", type=int, default = 0)
 parser.add_argument("--fitHA", help="Fit HA cubic", type=int, default = 0)
 parser.add_argument("--stan", help="Stan File Location, NOTE: Bypasses other flags!", type=str, default = None)
@@ -100,6 +180,11 @@ parser.add_argument("--fitatm", help="Fit for atmosphere. 1=Yes, 0=B13, -1=B13 N
 parser.add_argument("--fitdxdy", help="Fit Red dx and Blue dx", type=int, default = 0)
 parser.add_argument("--lightpickles", help="Just save median for each parameter", type=int, default = 0)
 parser.add_argument("--applyshutter", help="Apply shutter latency model. Should be 0 for newer productions, e.g., 03-00", type = int, default = 0)
+parser.add_argument("--lognotlinearflux", help="Fit in log flux, not linear.", type=int, default = 1)
+parser.add_argument("--averagenotindex", help="Average flux in a bin of this size, not picking out one wavelength", type=int, default=0)
+parser.add_argument("--dumpstandata", help="Just write the stan_data dictionary to a pickle file", type=int, default=0)
+parser.add_argument("--fitfundoffsets", help="Fit for offsets between fundamental standards", type=int, default=0)
+parser.add_argument("--fitsecondorder", help="Fit for second-order light. Requires fundamental standards with a range of colors.", type=int, default=0)
 
 opts = parser.parse_args()
 
@@ -113,6 +198,11 @@ assert opts.fitsflux == 0
 assert opts.fitxy == 0
 
 
+if commands.getstatusoutput("ls save.pickle")[0] != 0:
+    print "Couldn't find save.pickle!"
+    assert 0
+
+
 commands.getoutput("mkdir standards_txt")
 commands.getoutput("mkdir pickle_files")
 (orig_stan_data, settings, aux_info) = pickle.load(open("save.pickle", 'rb'))
@@ -123,6 +213,8 @@ commands.getoutput("mkdir pickle_files")
 seeing_R_basis = get_seeing_basis()
 XY_B_basis = get_XY_basis()
 SFLUX_B_basis = get_SFLUX_basis()
+E0_basis = get_basis(nodes = [0.5, 1.0, 2.0, 3.0], zero_ind = 1, plot_name = "E0_basis.pdf")
+
 
 wvals = []
 standard_measures = {}
@@ -145,30 +237,68 @@ stan_data["obs_exptime_cat"] = [int(exptime > 12.5) for exptime in aux_info["EFF
 stan_data["n_exptime_cat"] = 2
 
 stan_data["fit_for_seeing"] = opts.fitseeing
+stan_data["fit_for_E0"] = opts.fitE0
 stan_data["fit_for_XY"] = opts.fitxy
 stan_data["fit_for_SFLUX"] = opts.fitsflux
 stan_data["fit_for_atm"] = opts.fitatm
 stan_data["fit_for_dxdy"] = opts.fitdxdy
+stan_data["fit_for_fund_offsets"] = opts.fitfundoffsets
 stan_data["apply_shutter"] = opts.applyshutter
+stan_data["log_not_linear_flux"] = opts.lognotlinearflux
 
+if opts.fitsecondorder and stan_data["lambs"][ind] > 9500.:
+    stan_data["fit_for_second_order"] = 1
+    stan_data["fit_for_fund_offsets"] = 0
+else:
+    stan_data["fit_for_second_order"] = 0
 
-for key in ["obs_fluxes", "obs_errs", "obs_fundstandard"]:
-    stan_data[key] = array(stan_data[key])[:,ind]
+if opts.averagenotindex > 0:
+
+    print("Averaging...")
+    for key in ["obs_fluxes", "obs_fundstandard"]:
+        stan_data[key] = mean(array(stan_data[key])[:,ind:ind+opts.averagenotindex], axis = 1)
+
+    stan_data["obs_errs"] = array([sqrt(   sum(stan_data["obs_errs"][k][ind:ind+opts.averagenotindex]**2.)  )/float(opts.averagenotindex)
+                                   for k in range(stan_data["n_obs"])], dtype=float64)
+
+    tmp_S_to_N = stan_data["obs_fluxes"]/stan_data["obs_errs"]
+    good_inds = where(1 - isnan(tmp_S_to_N) - isinf(tmp_S_to_N))
+
+    print("Max S/N", tmp_S_to_N[good_inds].max())
+    print("Min S/N", tmp_S_to_N[good_inds].min())
+    print("Min S/N", sort(tmp_S_to_N[good_inds])[:20])
+    print("Median S/N", median(tmp_S_to_N[good_inds]))
+
+else:
+    print("Picking out index ", ind)
+    for key in ["obs_fluxes", "obs_errs", "obs_fundstandard"]:
+        stan_data[key] = array(stan_data[key])[:,ind]
 
 print stan_data["obs_fluxes"].shape
-low_SN_inds = where((stan_data["obs_fluxes"] < stan_data["obs_errs"]*19.)*(stan_data["obs_fluxes"] != 0))
-if len(low_SN_inds[0]) > 0:
-    print "Low S/N found! "
-    print low_SN_inds
-    print stan_data["obs_fluxes"][low_SN_inds]/stan_data["obs_errs"][low_SN_inds]
-    assert 0
 
-stan_data["obs_errs"] = 2.5/log(10.) * stan_data["obs_errs"]/stan_data["obs_fluxes"]
 inds = where((stan_data["obs_fluxes"] <= 0) + isnan(stan_data["obs_fluxes"]) + isinf(stan_data["obs_fluxes"]) + isnan(stan_data["obs_errs"]) + isinf(stan_data["obs_errs"]) + (stan_data["obs_exptime"] < 0.2))
-stan_data["obs_fluxes"] = -2.5*log10(stan_data["obs_fluxes"])
+stan_data["good_observations"][inds] = 0
 
-stan_data["obs_errs"][inds] = 100
-stan_data["obs_fluxes"][inds] = 0
+
+if opts.lognotlinearflux == 1:
+    low_SN_inds = where((stan_data["obs_fluxes"] < stan_data["obs_errs"]*9.)*(stan_data["good_observations"] == 1))
+    if len(low_SN_inds[0]) > 0:
+        print "Low S/N found! "
+        print low_SN_inds
+        print stan_data["obs_fluxes"][low_SN_inds]/stan_data["obs_errs"][low_SN_inds]
+        assert 0, "Low S/N!"
+    
+
+if opts.lognotlinearflux == 1:
+    stan_data["obs_errs"] = 2.5/log(10.) * stan_data["obs_errs"]/stan_data["obs_fluxes"]
+    stan_data["obs_fluxes"] = -2.5*log10(stan_data["obs_fluxes"])
+
+
+inds = where(isnan(stan_data["obs_fluxes"]) + isinf(stan_data["obs_fluxes"]) + isnan(stan_data["obs_errs"]) + isinf(stan_data["obs_errs"]))
+print "Good observations", sum(stan_data["good_observations"])
+stan_data["good_observations"][inds] = 0
+print "After masking ", sum(stan_data["good_observations"])
+
 
 
 
@@ -176,6 +306,9 @@ stan_data["ES_XC"] = []
 stan_data["ES_YC"] = []
 
 for i in range(len(aux_info["ALTITUDE"])):
+    if opts.averagenotindex > 0:
+        print("Update this code!")
+
     if ind < len(aux_info["blue_lambs"]):
         if isNone(aux_info["blue_files"][i]):
             lambx = 0
@@ -240,41 +373,55 @@ plt.close()
 scaled_seeing = []
 scaled_XY = []
 scaled_SFLUX = []
+scaled_E0 = []
 
-
-for i in range(len(aux_info["ES_XY_B"])):
+for i in range(len(aux_info["SEEING_R"])):
 
     tmp = []
     for j in range(len(seeing_R_basis)):
         if aux_info["SEEING_R"][i] != None:
-            tmp.append(aux_info["SEEING_R"][i])
+            tmp.append(seeing_R_basis[j](aux_info["SEEING_R"][i]))
         else:
             tmp.append(0.)
     scaled_seeing.append(tmp)
 
     tmp = []
     for j in range(len(XY_B_basis)):
-        if aux_info["ES_XY_B"][i] != None:
-            tmp.append(aux_info["ES_XY_B"][i])
-        else:
-            tmp.append(0.)
+        #if aux_info["ES_XY_B"][i] != None:
+        #    tmp.append(XY_B_basis[j](aux_info["ES_XY_B"][i]))
+        #else:
+        tmp.append(0.)
     scaled_XY.append(tmp)
 
     tmp = []
     for j in range(len(SFLUX_B_basis)):
         if aux_info["ES_SFLUX_B"][i] != None:
-            tmp.append(aux_info["ES_SFLUX_B"][i])
+            tmp.append(SFLUX_B_basis[j](aux_info["ES_SFLUX_B"][i]))
         else:
             tmp.append(0.)
     scaled_SFLUX.append(tmp)
+
+    tmp = []
+    for j in range(len(E0_basis)):
+        #if aux_info["ES_E0_B"][i] != None:
+        #    tmp.append(E0_basis[j](aux_info["ES_E0_B"][i]))
+        #else:
+        tmp.append(0.)
+    scaled_E0.append(tmp)
 
 
 stan_data["scaled_seeing"] = scaled_seeing
 stan_data["scaled_XY"] = scaled_XY
 stan_data["scaled_SFLUX"] = scaled_SFLUX
+stan_data["scaled_E0"] = scaled_E0
 
 
-stan_data["obs_fundstandard"] = -2.5*log10(stan_data["obs_fundstandard"])
+stan_data["StoN_nodes"] = 0
+stan_data["d_d_StoN"] = zeros([stan_data["n_obs"], 0], dtype=float64)
+
+
+if opts.lognotlinearflux:
+    stan_data["obs_fundstandard"] = -2.5*log10(stan_data["obs_fundstandard"])
 
 
 JD_wrt_mid = []
@@ -309,6 +456,8 @@ print 'list(stan_data["obs_seasons"])', list(stan_data["obs_seasons"]), len(stan
 
 [B12_x, B12_y, NA, NA, NA, B12_aero] = readcol("../atmosphere/atmosphericExtinction.txt", 'ff,fff,f')
 B12_fn = interp1d(B12_x, B12_y, kind = 'linear')
+if opts.averagenotindex > 0:
+    print("Update this code!")
 stan_data["atm_k_B13"] = B12_fn(stan_data["lambs"][ind])
 B12_fn = interp1d(B12_x, B12_y - B12_aero, kind = 'linear')
 stan_data["atm_k_B13_noaero"] = B12_fn(stan_data["lambs"][ind]) # 2013, not 2012
@@ -319,25 +468,53 @@ if opts.stan == None:
 else:
     stanfl = opts.stan
 
+if opts.lognotlinearflux == 1:
+    if settings["SNIFS_in_counts"]:
+        init = "random"
+    else:
+        init = "random" # initfn
+else:
+    init = initfn
+
+if opts.dumpstandata == 1:
+    if opts.suff == "_A":
+        pickle.dump(stan_data, open("stan_data_ind=%04i.pickle" % ind, 'wb'))
+    else:
+        print "Not dumping stan_data"
+
 fit = pystan.stan(file=stanfl, data=stan_data,
-                  iter=2000, chains=4, n_jobs = 8,# sample_file = getcwd() + "/calib_samples.dat",
-              refresh = 10)
+                  iter=opts.iter, chains=4, n_jobs = 8,# sample_file = getcwd() + "/calib_samples.dat",
+                  refresh = 10, init = init)
 
 fit_params = fit.extract(permuted=True)
 
 
+fit_params_pfl_name = "pickle_files/pickle_%04i_wv=%.3f%s.txt" % (ind, stan_data["lambs"][ind], opts.suff)
+print "fit_params_pfl_name", fit_params_pfl_name
+
+
 if opts.lightpickles == 0:
     if ind % 20 == 0:
-        pickle.dump(fit_params, open("pickle_files/pickle_%04i_wv=%.3f%s.txt" % (ind, stan_data["lambs"][ind], opts.suff), 'wb'))
+        pickle.dump(fit_params, open(fit_params_pfl_name, 'wb'))
+    else:
+        light_params = {}
+        for key in fit_params:
+            light_params[key] = array([median(fit_params[key], axis = 0)])
+
+        pickle.dump(light_params, open(fit_params_pfl_name, 'wb'))
 else:
     light_params = {}
     for key in fit_params:
         light_params[key] = array([median(fit_params[key], axis = 0)])
     
-    pickle.dump(light_params, open("pickle_files/pickle_%04i_wv=%.3f%s.txt" % (ind, stan_data["lambs"][ind], opts.suff), 'wb'))
+    pickle.dump(light_params, open(fit_params_pfl_name, 'wb'))
 
 
-est_standards = 10.**(-0.4*fit_params["est_standards"])
+if opts.lognotlinearflux:
+    est_standards = 10.**(-0.4*fit_params["est_standards"])
+else:
+    est_standards = fit_params["est_standards"]*1.
+
 
 for i in range(stan_data["n_standard"]):
     print median(est_standards[:,i]), std(est_standards[:,i]), aux_info["standard_names"][i], stan_data["lambs"][ind]

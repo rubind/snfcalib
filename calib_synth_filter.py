@@ -32,6 +32,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--lmin", help="Min Wavelength", type=float)
 parser.add_argument("--lmax", help="Max Wavelength", type=float)
 parser.add_argument("--stan", help="Stan File", type=str)
+parser.add_argument("--snnodes", help="Nodes of S/N", type=int, default = 0)
+
 
 
 opts = parser.parse_args()
@@ -54,18 +56,43 @@ n_lamb = len(winds[0])
 print("n_lamb", n_lamb)
 
 
-stan_data["obs_fluxes"] = [mean(stan_data["obs_fluxes"][k][winds]) for k in range(stan_data["n_obs"])]
-stan_data["obs_errs"] = [sqrt(   sum(stan_data["obs_errs"][k][winds]**2.)/n_lamb   ) for k in range(stan_data["n_obs"])]
-stan_data["obs_fundstandard"] = [mean(stan_data["obs_fundstandard"][k][winds]) for k in range(stan_data["n_fundstandard"])]
+stan_data["obs_fluxes"] = array([mean(stan_data["obs_fluxes"][k][winds]) for k in range(stan_data["n_obs"])], dtype=float64)
+stan_data["obs_errs"] = array([sqrt(   sum(stan_data["obs_errs"][k][winds]**2.)  )/n_lamb for k in range(stan_data["n_obs"])], dtype=float64)
+stan_data["obs_fundstandard"] = array([mean(stan_data["obs_fundstandard"][k][winds]) for k in range(stan_data["n_fundstandard"])], dtype=float64)
 
 
 bad_mask = isnan(stan_data["obs_fluxes"]) + isinf(stan_data["obs_fluxes"]) + isnan(stan_data["obs_errs"]) + isinf(stan_data["obs_errs"]) + (stan_data["obs_exptime"] < 0.2)
 bad_inds = where(bad_mask)
-good_inds = where(good_mask)
+good_inds = where(1 - bad_mask)
 
 stan_data["obs_errs"][bad_inds] = mean(stan_data["obs_errs"][good_inds])*100
 stan_data["obs_fluxes"][bad_inds] = 0
 
+S_to_Ns = stan_data["obs_fluxes"]/stan_data["obs_errs"]
+
+d_obs_d_S_to_N = zeros([stan_data["n_obs"], opts.snnodes], dtype=float64)
+if opts.snnodes > 1:
+    basis_fns = []
+    good_SN_inds = where(S_to_Ns > 1)
+    basis_nodes = exp(linspace(log(S_to_Ns[good_SN_inds].min()*0.99), log(S_to_Ns[good_SN_inds].max()*1.01), opts.snnodes))
+
+    for i in range(opts.snnodes):
+            basis_yvals = zeros(opts.snnodes, dtype=float64)
+            basis_yvals[i] = 1.
+            basis_fns.append(interp1d(basis_nodes, basis_yvals, kind = 'linear', fill_value = 0, bounds_error = False))
+        
+
+    for i in range(stan_data["n_obs"]):
+        for j in range(opts.snnodes):
+            if j != (opts.snnodes - 2):
+                d_obs_d_S_to_N[i, j] = basis_fns[j](S_to_Ns[i])
+            
+    save_img(d_obs_d_S_to_N, "d_obs_d_S_to_N.fits")
+    stan_data["basis_nodes"] = basis_nodes
+
+
+stan_data["StoN_nodes"] = opts.snnodes
+stan_data["d_d_StoN"] = d_obs_d_S_to_N
 
 stan_data["n_exptime_cat"] = 1
 stan_data["n_season"] = 1
@@ -102,18 +129,19 @@ stan_data["shutter_meas"] = [10.]
 stan_data["log_not_linear_flux"] = 0
 
 
+pickle.dump(stan_data, open("stan_data_wv=%.3f_%.3f_%i.txt" % (opts.lmin, opts.lmax, opts.snnodes), 'wb'))
+
+
 fit = pystan.stan(file=opts.stan, data=stan_data,
-                  iter=2000, chains=4, n_jobs = 8,# sample_file = getcwd() + "/calib_samples.dat",
-              refresh = 10)
+                  iter=5000, chains=4, n_jobs = 8,# sample_file = getcwd() + "/calib_samples.dat",
+                  refresh = 10)
 
 fit_params = fit.extract(permuted=True)
 
-pickle.dump(fit_params, open("pickle_wv=%.3f_%.3f.txt" % (opts.lmin, opts.lmax), 'wb'))
+pickle.dump(fit_params, open("pickle_wv=%.3f_%.3f_%i.txt" % (opts.lmin, opts.lmax, opts.snnodes), 'wb'))
 
 
 
-for i in range(stan_data["n_standard"]):
-    print median(est_standards[:,i]), std(est_standards[:,i]), aux_info["standard_names"][i], stan_data["lambs"][ind]
 
 
 for key in fit_params:

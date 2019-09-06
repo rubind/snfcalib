@@ -89,7 +89,11 @@ for fl, clr in zip(sys.argv[2:], clrs):
         plt.legend(loc = 'best', fontsize = 5)
         plt.ylim(-0.1, 0.1)
         plt.xlabel("Wavelength", size = 10)
-        plt.ylabel("-2.5*log$_{10}$ (new/original)", size = 10)
+        if compare_with_init:
+            plt.ylabel("-2.5*log$_{10}$ (new/original)", size = 10)
+        else:
+            plt.ylabel("-2.5*log$_{10}$ (Run/%s)" % sys.argv[2], size = 8)
+
         plt.xticks(size = 8)
         plt.yticks(size = 8)
 

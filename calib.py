@@ -403,14 +403,25 @@ for i in range(stan_data["n_standard"] - stan_data["n_fundstandard"]):
 stan_data["nonfund_stand_inds"] = nonfund_stand_inds
 print 'stan_data["nonfund_stand_inds"], stan_data["fund_stand_inds"]', stan_data["nonfund_stand_inds"], stan_data["fund_stand_inds"]
 
-stan_data["obs_exptime"] = array(aux_info["EFFTIME"])
+
+
+
+if settings["SNIFS_in_counts"] == 0: 
+    print "Not using exposure times!"
+    stan_data["obs_fluxes"] = array(stan_data["obs_fluxes"])*1e15
+    stan_data["obs_errs"] = array(stan_data["obs_errs"])*1e15
+    stan_data["obs_exptime"] = ones(len(aux_info["EFFTIME"]), dtype=float64)
+else:
+    stan_data["obs_exptime"] = array(aux_info["EFFTIME"])
+
+
 
 pickle.dump( (stan_data, settings, aux_info), open( "save.pickle", "wb" ) )
 
 
 
 if settings["run_mcmc"]:
-    assert 0
+    assert 0, "Done!"
 
 gray_lim = 0.02
 init = initfn()

@@ -6,6 +6,7 @@ from FileRead import readcol, writecol
 from string import upper
 import glob
 import sys
+import tqdm
 
 vacuum_to_air = array([[3000, 10.*299.914164],
                        [3500, 10.*349.901739],
@@ -35,17 +36,16 @@ ifn = interp1d(x = vacuum_to_air[:,0], y = vacuum_to_air[:,1], kind = 'linear')
 ifnr = interp1d(x = vacuum_to_air[:,0], y = rindex, kind = 'linear')
 
 
-if len(sys.argv) > 1:
-    files = sys.argv[1:]
-else:
-    files = glob.glob("standards/*ascii")
+
+files = sys.argv[1:]
+
     
-for file in files:
+for file in tqdm.tqdm(files):
     [l,f] = readcol(file, 'ff')
     inds = where((l >= 3000.)*(l <= 17000.))
-
-    newfl = file[:file.find("/") + 1] + upper(file[file.find("/"):file.find("_")]) + file[file.find("_"):]
     
-    writecol(newfl.replace(".ascii", "_air.ascii"), [ifn(l[inds]), f[inds]*ifnr(l[inds])])
+    newfl = file.replace(".ascii", "_air.ascii")
+    
+    writecol(newfl, [ifn(l[inds]), f[inds]*ifnr(l[inds])])
     
 

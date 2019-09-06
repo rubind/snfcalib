@@ -17,6 +17,7 @@ import pyfits
 import sys
 import multiprocessing as mp
 from calib_functions import get_xy_lambda, isNone
+import tqdm
 
 
 def val_to_rgb(val):
@@ -28,6 +29,24 @@ def val_to_rgb(val):
     return (float(interp1d(xvals, rvals, kind = 'linear')(val)),
             float(interp1d(xvals, gvals, kind = 'linear')(val)),
             float(interp1d(xvals, bvals, kind = 'linear')(val)))
+
+def rand_to_add(binx, the_bins):
+    vals_to_add = []
+
+    for i in range(len(binx)):
+        match = 0
+        for j in range(len(the_bins) - 1):
+            if binx[i] > the_bins[j] and binx[i] <= the_bins[j+1]:
+                vals_to_add.append(
+                    (random.random() - 0.5)*(the_bins[j+1] - the_bins[j])*0.85
+                    )
+                match += 1
+        assert match < 2
+        if match == 0:
+            vals_to_add.append(0.)
+            print "Something weird happened"
+
+    return array(vals_to_add)
 
 
 def bin_points(x, y, bins, robust):
@@ -43,15 +62,15 @@ def bin_points(x, y, bins, robust):
 
 
     if robust:
-        return ([median(item) for item in xvals if len(item) > 1],
-                [median(item) for item in yvals if len(item) > 1],
-                [NMAD(item) for item in yvals if len(item) > 1],
-                [NMAD(item)/sqrt(len(item)*1.) for item in yvals if len(item) > 1])
+        return (array([median(item) for item in xvals if len(item) > 1]),
+                array([median(item) for item in yvals if len(item) > 1]),
+                array([NMAD(item) for item in yvals if len(item) > 1]),
+                array([NMAD(item)/sqrt(len(item)*1.) for item in yvals if len(item) > 1]))
     else:
-        return ([mean(item) for item in xvals if len(item) > 1],
-                [mean(item) for item in yvals if len(item) > 1],
-                [std(item) for item in yvals if len(item) > 1],
-                [std(item, ddof=1)/sqrt(len(item)*1.) for item in yvals if len(item) > 1])
+        return (array([mean(item) for item in xvals if len(item) > 1]),
+                array([mean(item) for item in yvals if len(item) > 1]),
+                array([std(item) for item in yvals if len(item) > 1]),
+                array([std(item, ddof=1)/sqrt(len(item)*1.) for item in yvals if len(item) > 1]))
 
 
 
@@ -128,8 +147,9 @@ def get_x_for_XCYC(xc_yc_hist):
 
     good_inds = where(1 - equal(x, None))
     x = array(x)[good_inds]
+    z = array(aux_info["ALTITUDE"])[good_inds]
     xc_yc_hist.extend(x)
-    return good_inds, x, xc_yc_hist
+    return good_inds, x, xc_yc_hist, z
 
 
 reread = int(sys.argv[1])
@@ -151,6 +171,8 @@ plot_resid_waves = [0, 720, 760, 780, 2040]
 print "Loading save.pickle..."
 (stan_data, settings, aux_info) = pickle.load(open( "save.pickle", "rb" ) )
 
+
+good_observations = array(stan_data["good_observations"])
 
 
 for key in stan_data:
@@ -183,6 +205,8 @@ print waves
 label_inds = list(around(linspace(0, nwave - 1, 5.)))
 
 scaled_waves = (waves - waves.min())/(waves.max() - waves.min())
+
+save_img(array(stan_data["obs_fluxes"])[:, ::skip], "all_wave_linear_fluxes.fits")
 
 stan_data["obs_errs"] = 2.5/log(10.) * stan_data["obs_errs"]/stan_data["obs_fluxes"]
 stan_data["obs_fluxes"] = -2.5*log10(stan_data["obs_fluxes"])
@@ -229,6 +253,12 @@ all_wave_resid = all_wave_data - all_wave_model
 
 
 all_wave_calib = transpose(combined_merged["est_calibs"][:,0])
+
+try:
+    combined_merged["atm_k"]
+except:
+    combined_merged["atm_k"] = zeros([len(all_wave_model[0]), 5, stan_data["n_night"]], dtype=float64)
+
 all_wave_atmk = transpose(combined_merged["atm_k"][:,0])
 
 save_img(all_wave_model, "all_wave_model.fits")
@@ -308,19 +338,25 @@ f.close()
 aux_info["JDmod365.24"] = array(aux_info["JD"]) % 365.24
 aux_info["JD_cent"] = array(aux_info["JD"]) - median(aux_info["JD"])
 
-keys_to_plot = ["ALTITUDE", "AZIMUTH", "HA", "JD_cent", "JDmod365.24",
+keys_to_plot = ["ALTITUDE", "AZIMUTH", "ES_PARAN_B", "ES_PARAN_R",
+                "HA", "JD_cent", "JDmod365.24",
                 "ES_CHI2_B", "ES_CHI2_R", "EFFTIME",
                 "XC", "YC", "HUMIDITY", "WINDSPD", "WINDDIR", "TINSID", "TOUTSD", "INSTTEMP",
                 "ES_XC_B", "ES_XC_R",# "DICHR_NT", "DICHR_DF",
                 "OFFMASK1", "OFFMASK2", "SIGMASK", "ARCOFF", "ARCSCA", "SCIOFF", "SCISCA", "SATURAT1", "SATURAT2",
-                "ES_YC_B", "ES_YC_R", "ES_XY_B", "ES_XY_R",
-                "ES_E0_B", "ES_E0_R", "ES_A0_B", "ES_A0_R",
-                "ES_A1_B", "ES_A1_R", "ES_A2_B", "ES_A2_R",
+                "ES_YC_B", "ES_YC_R", #"ES_XY_B", "ES_XY_R",
+                #"ES_E0_B", "ES_E0_R", #"ES_A0_B", "ES_A0_R",
+                #"ES_A1_B", "ES_A1_R", #"ES_A2_B", "ES_A2_R",
+                "ES_SRWID", "ES_SRPOW",
+                "OBSERVERIND",
                 "SEEING_B", "SEEING_R", "SEEING_B_div_SEEING_R",
                 "ES_SFLUX_B", "ES_SFLUX_R", "ES_TFLUX_B", "ES_TFLUX_R",
                 "DETTEMP_B", "DETTEMP_R", "SPECRES_B", "SPECRES_R"]
 
 
+for key in keys_to_plot:
+    if (key != "XC") and (key != "YC") and (key != "SEEING_B_div_SEEING_R"):
+        aux_info[key]
 
 
 
@@ -336,9 +372,9 @@ print all_wave_pull.shape
 
 plt.figure(figsize = (12, 8))
 for i in range(all_wave_pull.shape[1]):
-    shortinds = where(array(stan_data["obs_gray_errs"]) > 0.025)
+    shortinds = where((array(stan_data["obs_gray_errs"]) > 0.025)*good_observations)
     plt.plot(waves[i], NMAD(all_wave_pull[:,i][shortinds]), '.', color = 'r', label = 'Short'*int(i == 0))
-    longinds = where(array(stan_data["obs_gray_errs"]) < 0.025)
+    longinds = where((array(stan_data["obs_gray_errs"]) < 0.025)*good_observations)
     plt.plot(waves[i], NMAD(all_wave_pull[:,i][longinds]), '.', color = 'b', label = 'Long'*int(i == 0))
 plt.xlabel("Wavelength")
 plt.ylabel("NMAD(Pull)")
@@ -369,7 +405,7 @@ colorfn = lambda x: (float(interp1d(colorfnvals[:,0], colorfnvals[:,1], kind = '
 
 array_aa = zeros([nwave, 40, 40], dtype=float64)
 
-for i in range(nwave):
+for i in tqdm.trange(nwave):
     print i
 
     xc, yc = get_all_XCYC(i)
@@ -381,8 +417,11 @@ for i in range(nwave):
     good_az = []
     good_aares = []
 
+    assert len(good_observations) == len(xc)
+    assert len(xc) == len(yc)
+
     for j in range(len(xc)):
-        if all(xc[j] != None) and all(yc[j] != None) and (1 - isinf(all_wave_resid[j, i])) and (1 - isnan(all_wave_resid[j, i])):
+        if all(xc[j] != None) and all(yc[j] != None) and (1 - isinf(all_wave_resid[j, i])) and (1 - isnan(all_wave_resid[j, i])) and good_observations[j]:
             good_xc.append(xc[j])
             good_yc.append(yc[j])
             good_res.append(all_wave_resid[j, i])
@@ -505,33 +544,45 @@ for robust in [1, 0]:
     pdf = PdfPages("resid_vs_all_%s%s.pdf" % ("median"*robust + "mean"*(1 - robust), lamblabel))
     
         
-    for key in keys_to_plot:
+    for key in tqdm.tqdm(keys_to_plot):
         print "Plotting ", key
         
         if robust:
-            plt.figure(2, figsize = (16, 24))
+            plt.figure(2, figsize = (16, 32))
 
         if key == "XC" or key == "YC":
             the_bins = arange(-10., 10.1, 0.5)
-            xscatter = 0.125
             xlimrange = [-10, 10]
         else:
             x = array(aux_info[key], dtype=float64)
-        
-            good_inds = where(1 - equal(x, None) - isnan(x) + isinf(x))
+            z = array(aux_info["ALTITUDE"])
+
+            good_inds = where((1 - equal(x, None))*(1 - isnan(x))*(1 - isinf(x))*good_observations)
 
             x = x[good_inds]
+            z = z[good_inds]
 
             if len(x) > 0:
-                xscatter = (x.max() - x.min())/60.
+
                 xlimrange = [1e100, -1e100]
-                the_bins = linspace(x.min()*0.99, x.max()*1.01, 15)
-                
+                the_bins = list(linspace(x.min()*0.99, x.max()*1.01, 15))
+
                 iter_count = 0
-                while (sum(x > the_bins[1])/float(sum(x < the_bins[1])) < 0.6) and (iter_count < 10):
+                frac_per_bin = [sum((x > the_bins[bin_ind])*(x <= the_bins[bin_ind+1]))/float(len(x)) for bin_ind in range(len(the_bins) - 1)]
+                
+                while (max(frac_per_bin) > 0.25) and iter_count < 3:
                     iter_count += 1
-                    the_bins = linspace(array(x).min()*0.99, array(x).max()*1.01, 15*2.**iter_count)
-                    xscatter /= 2.
+                    
+                    new_bins = the_bins + []
+
+                    for bin_ind in range(len(the_bins) - 1):
+                        if frac_per_bin[bin_ind] > 0.25:
+                            new_bins.append(0.5*(the_bins[bin_ind] + the_bins[bin_ind+1]))
+                    new_bins.sort()
+                    the_bins = new_bins
+
+                    frac_per_bin = [sum((x > the_bins[bin_ind])*(x <= the_bins[bin_ind+1]))/float(len(x)) for bin_ind in range(len(the_bins) - 1)]
+
             else:
                 print "No good values of x!", key, list(x)
                 assert 0
@@ -545,7 +596,7 @@ for robust in [1, 0]:
 
         for i in plot_lambs:
             if key == "XC" or key == "YC":
-                good_inds, x, xc_yc_hist = get_x_for_XCYC(xc_yc_hist)
+                good_inds, x, xc_yc_hist, z = get_x_for_XCYC(xc_yc_hist)
 
             the_color = val_to_rgb(scaled_waves[i])
             if label_inds.count(i):
@@ -554,10 +605,10 @@ for robust in [1, 0]:
                 the_label = ""
 
             y = all_wave_resid[:, i][good_inds]
-            shortinds = where(array(stan_data["obs_gray_errs"])[good_inds] > 0.025)
-            longinds = where(array(stan_data["obs_gray_errs"])[good_inds] < 0.025)
+            shortinds = where(array(aux_info["EFFTIME"])[good_inds] <= 12.5)
+            longinds = where(array(aux_info["EFFTIME"])[good_inds] > 12.5)
 
-            plt.figure(1)
+            plt.figure(1) # Main figure of different wavelengths and residuals
             plt.subplot(3,2,1)
         
             binx, biny, bindisp, bindy = bin_points(array(x)[shortinds], array(y)[shortinds], bins = the_bins, robust = robust)
@@ -566,7 +617,15 @@ for robust in [1, 0]:
                 if len(biny) > 0:
                     max_abs_resid_short_key.append([abs(array(biny)).max(), key])
 
-            plt.plot(binx + random.normal(size = len(binx))*xscatter, biny, '.', color= the_color, label = the_label)
+            plt.plot(binx + rand_to_add(binx, the_bins), 0.03*arcsinh(biny/0.03), '.', color= the_color, label = the_label)
+
+            ytick_uniform = linspace(plt.ylim()[0], plt.ylim()[1], 7)
+            ytick_lin_vals = sinh(ytick_uniform/0.03)*0.03
+            ytick_lin_vals = array([float("%.0g" % val) for val in ytick_lin_vals])
+            ytick_asinh_vals = 0.03*arcsinh(ytick_lin_vals/0.03)
+
+            plt.yticks(ytick_asinh_vals, ["%.0g" % val for val in ytick_lin_vals])
+
             for b in the_bins:
                 plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
             plt.title("Short " + key)
@@ -575,7 +634,7 @@ for robust in [1, 0]:
             plt.ylabel("%s Residual (mag)" % ("Mean"*(1 - robust) + "Median"*robust))
 
             plt.subplot(3,2,2)
-            plt.plot(binx + random.normal(size = len(binx))*xscatter, bindisp, '.', color= the_color, label = the_label)
+            plt.plot(binx + rand_to_add(binx, the_bins), bindisp, '.', color= the_color, label = the_label)
             for b in the_bins:
                 plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
 
@@ -588,9 +647,18 @@ for robust in [1, 0]:
 
             plt.subplot(3,2,3)
             binx, biny, bindisp, bindy = bin_points(array(x)[longinds], array(y)[longinds], bins = the_bins, robust = robust)
-            plt.plot(binx + random.normal(size = len(binx))*xscatter, biny, '.', color= the_color, label = the_label)
+            plt.plot(binx + rand_to_add(binx, the_bins), 0.03*arcsinh(biny/0.03), '.', color= the_color, label = the_label)
             plt.title("Long " + key)
             plt.ylabel("%s Residual (mag)" % ("Mean"*(1 - robust) + "Median"*robust))
+            
+            ytick_uniform = linspace(plt.ylim()[0], plt.ylim()[1], 7)
+            ytick_lin_vals = sinh(ytick_uniform/0.03)*0.03
+            ytick_lin_vals = array([float("%.0g" % val) for val in ytick_lin_vals])
+            ytick_asinh_vals = 0.03*arcsinh(ytick_lin_vals/0.03)
+
+            plt.yticks(ytick_asinh_vals, ["%.0g" % val for val in ytick_lin_vals])
+
+
 
             xlimrange[0] = min(xlimrange[0], plt.xlim()[0])
             xlimrange[1] = max(xlimrange[1], plt.xlim()[1])
@@ -599,7 +667,7 @@ for robust in [1, 0]:
 
 
             plt.subplot(3,2,4)
-            plt.plot(binx + random.normal(size = len(binx))*xscatter, bindisp, '.', color= the_color, label = the_label)
+            plt.plot(binx + rand_to_add(binx, the_bins), bindisp, '.', color= the_color, label = the_label)
             plt.ylabel("%s Residual (mag)" % ("RMS"*(1 - robust) + "NMAD"*robust))
             plt.title("Long " + key)
             xlimrange[0] = min(xlimrange[0], plt.xlim()[0])
@@ -615,25 +683,41 @@ for robust in [1, 0]:
 
             if plot_resid_waves.count(pickle_inds[i]) and robust == 1:
                 plt.figure(2)
-                plt.subplot(len(plot_resid_waves),2,1+2*plot_resid_waves.index(pickle_inds[i]))
-                if len(shortinds[0]) > 0:
-                    plt.plot(array(x)[shortinds], array(y)[shortinds], '.', color = 'cyan')
-                    binx, biny, bindisp, bindy = bin_points(array(x)[shortinds], array(y)[shortinds], bins = the_bins, robust = robust)
-                    if len(binx) > 0:
-                        plt.errorbar(binx, biny, yerr = bindy, fmt = '.', color = 'k')
-                plt.title("Short, wave=" + str(waves[i]))
-                plt.axhline(0)
 
-                print "array(y)[longinds]", list(array(y)[longinds])
-                plt.subplot(len(plot_resid_waves),2,2+2*plot_resid_waves.index(pickle_inds[i]))
-                if len(longinds[0]) > 0:
-                    plt.plot(array(x)[longinds], array(y)[longinds], '.', color = 'cyan')
-                    binx, biny, bindisp, bindy = bin_points(array(x)[longinds], array(y)[longinds], bins = the_bins, robust = robust)
+                long_mask = array(aux_info["EFFTIME"])[good_inds] > 12.5
+
+                for long_not_short in [0,1]:
+                    plt.subplot(len(plot_resid_waves),2,2 - long_not_short + 2*plot_resid_waves.index(pickle_inds[i]))
+                    if long_not_short:
+                        scatterinds = where(long_mask)
+                    else:
+                        scatterinds = where(1 - long_mask)
+
+                    assert len(array(aux_info["EFFTIME"])[good_inds]) == len(x)
+                    assert len(z) == len(x), "Bad length " + str(len(z)) + " " + str(len(x)) + " " + key
                     
-                    if len(binx) > 0:
-                        plt.errorbar(binx, biny, yerr= bindy, fmt = '.', color = 'k')
-                plt.title("Long, wave=" + str(waves[i]))
-                plt.axhline(0)
+                    if len(scatterinds[0]) > 2:
+                        plt.scatter(array(x)[scatterinds], array(y)[scatterinds], c = z[scatterinds])
+
+
+                        for high_alt in [0,1]:
+                            med_alt = median(z[scatterinds])
+                            high_alt_mask = z[scatterinds] > med_alt
+
+                            if high_alt:
+                                inds_for_binning = where(high_alt_mask)
+                            else:
+                                inds_for_binning = where(1 - high_alt_mask)
+                            
+                            binx, biny, bindisp, bindy = bin_points(array(x)[scatterinds][inds_for_binning], array(y)[scatterinds][inds_for_binning], bins = the_bins, robust = robust)
+                            if len(binx) > 0:
+                                plt.errorbar(binx, biny, yerr = bindy, fmt = '.', color = 'rb'[high_alt])
+
+                    plt.title("Short"*(1 - long_not_short) + "Long"*long_not_short + ", wave=" + str(waves[i]))
+                    plt.axhline(0)
+                    plt.ylim(-0.2, 0.2)
+
+                    #print "array(y)[longinds]", list(array(y)[longinds])
 
         plt.figure(1)
         plt.legend(loc = 'best')
@@ -641,18 +725,19 @@ for robust in [1, 0]:
 
 
 
-        shortinds = where(array(stan_data["obs_gray_errs"])[good_inds] > 0.025)
+        shortinds = where(array(aux_info["EFFTIME"])[good_inds] < 12.5)
 
 
         plt.subplot(3,2,5)
         if key == "XC" or key == "YC":
             plt.hist(xc_yc_hist, bins = the_bins)
         else:
-            plt.hist(x, bins = the_bins)
-            plt.hist(x[shortinds], bins = the_bins, label = 'short')
+            plt.hist(x, bins = the_bins, label = "long", zorder = 1)
+            plt.hist(x[shortinds], bins = the_bins, label = "short", zorder = 2)
         plt.title(key)
         ylim = plt.ylim()
         plt.legend(loc = 'best')
+        plt.title("Histogram of " + key)
 
         plt.subplot(3,2,6)
         if key == "XC" or key == "YC":
@@ -660,9 +745,9 @@ for robust in [1, 0]:
         else:
             plt.hist(x, bins = the_bins)
             plt.hist(x[shortinds], bins = the_bins, label = 'short')
-        plt.title(key)
+        plt.title("Log Histogram of " + key)
         plt.yscale('log')
-        plt.ylim(0.1, ylim[1])
+        plt.ylim(0.5, ylim[1])
 
 
         for i in range(6):
@@ -725,37 +810,7 @@ plt.close()
 """
 
 
-if len(all_wave_resid[0]) < 25:
-
-    for overall_threshold, wavelength_threshold in [[0.25, 0.35], [0.5, 0.7], [1., 1.4], [2., 2.8]]:
-
-        fbad = open("possible_bad_" + str(int(overall_threshold*100)) + ".txt", 'w')
-
-        possible_bad_spectra_inds = []
-        print "Possibly bad:"
-        for i in range(len(all_wave_resid)):
-            good_inds = where(1 - isnan(all_wave_resid[i]) - isinf(all_wave_resid[i]))
-            if abs(median(all_wave_resid[i][good_inds])) > overall_threshold:
-                possible_bad_spectra_inds.append(i)
-                fbad.write(str(aux_info["blue_files"][i]).split("/")[-1] + '\n')
-                fbad.write(str(aux_info["red_files"][i]).split("/")[-1] + '\n')
-            
-        print "Looking for bad wavelengths:"
-    
-        for i in range(len(all_wave_resid)):
-            blue_inds = where((array(waves) < 5100.)*(1 - isnan(all_wave_resid[i]) - isinf(all_wave_resid[i])))
-            tmp_resid = sort(abs(all_wave_resid[i][blue_inds]))
-            if len(tmp_resid) > 2 and tmp_resid[-2] > 0.35:
-                fbad.write(aux_info["blue_files"][i].split("/")[-1] + '\n')
-            red_inds = where((array(waves) >= 5100.)*(1 - isnan(all_wave_resid[i]) - isinf(all_wave_resid[i])))
-            tmp_resid = sort(abs(all_wave_resid[i][red_inds]))
-            if len(tmp_resid) > 2 and tmp_resid[-2] > 0.35:
-                fbad.write(aux_info["red_files"][i].split("/")[-1] + '\n')
-
-        fbad.close()
-
-
-    """
+"""
     possible_bad_spectra_mask = where([possible_bad_spectra_inds.count(i) for i in range(len(all_wave_resid))])
 
 

@@ -8,11 +8,12 @@ from scipy.interpolate import interp1d, RectBivariateSpline
 import time
 import cPickle as pickle
 import commands
-import pyfits
+import astropy.io.fits as pyfits
 import os
 from DavidsNM import save_img
+import tqdm
 
-def read_params(the_file, not_a_list = []):
+def read_params(the_file, single_vals, list_vals):
     f = open(the_file)
     lines = f.read().split('\n')
     f.close()
@@ -24,17 +25,17 @@ def read_params(the_file, not_a_list = []):
 
         if len(parsed) > 1 and parsed[0][0] != "#":
             try:
-                if not_a_list.count(parsed[0]):
+                if single_vals.count(parsed[0]):
                     the_dict[parsed[0]] = eval(parsed[1])
                     print "Read %s as number" % parsed[0]
-                else:
+                elif list_vals.count(parsed[0]):
                     the_dict[parsed[0]] = [eval(item) for item in parsed[1:]]
                     print "Read %s as list of numbers" % parsed[0]
             except:
-                if not_a_list.count(parsed[0]):
+                if single_vals.count(parsed[0]):
                     the_dict[parsed[0]] = parsed[1]
                     print "Read %s as string" % parsed[0]
-                else:
+                elif list_vals.count(parsed[0]):
                     the_dict[parsed[0]] = [item for item in parsed[1:]]
                     print "Read %s as a list of strings" % parsed[0]
     return the_dict
@@ -58,7 +59,7 @@ def read_file(the_file, columns_or_keys, wavelengths, norm=1):
     return interpfn(wavelengths)
 
 
-def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings, blue_lambs, red_lambs):
+def read_snf_fits(the_file2, the_file4, nlamb, settings, blue_lambs, red_lambs):
     
     fluxes = zeros([nlamb], dtype=float64)
     weights = zeros([nlamb], dtype=float64)
@@ -67,16 +68,14 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings, blue_l
         f = pyfits.open(the_file2)
 
         if settings["fix_XY"]:
-            the_scale =sqrt(f[0].header["ES_E0"]/(f[0].header["ES_E0"] - f[0].header["ES_XY"]**2.))
+            the_scale = sqrt(f[0].header["ES_E0"]/(f[0].header["ES_E0"] - f[0].header["ES_XY"]**2.))
         else:
             the_scale = 1.
 
-        if SNIFS_in_counts:
-            fluxes[-len(f[0].data):] = (f[0].data*the_scale) #/f[0].header["EXPTPIPE"]
-            weights[-len(f[0].data):] = 1./ (f[1].data*the_scale**2.) #f[0].header["EXPTPIPE"]**2. / (f[1].data*the_scale**2.)
-        else:
-            fluxes[-len(f[0].data):] = f[0].data*the_scale
-            weights[-len(f[0].data):] = 1. / (f[1].data*the_scale**2.)
+
+        fluxes[-len(f[0].data):] = f[0].data*the_scale
+        weights[-len(f[0].data):] = 1. / (f[1].data*the_scale**2.)
+            
         
         zenith_angle = 90. - f[0].header["ALTITUDE"]
         parallactic_angle = f[0].header["ES_PARAN"]
@@ -85,7 +84,8 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings, blue_l
 
         for i in range(len(red_lambs)):
             xclamb, yclamb = get_xy_lambda(red_lambs[i], zenith_angle = zenith_angle, parallactic_angle = parallactic_angle, x0 = xc, y0 = yc)
-            if (abs(xclamb) <= settings["max_centroid"][0]) and (abs(yclamb) <= settings["max_centroid"][0]):
+
+            if (abs(xclamb) <= settings["max_centroid"]) and (abs(yclamb) <= settings["max_centroid"]):
                 pass
             else:
                 fluxes[len(blue_lambs) + i] = 0.
@@ -102,12 +102,9 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings, blue_l
         else:
             the_scale = 1.
 
-        if SNIFS_in_counts:    
-            fluxes[:len(f[0].data)] = (f[0].data*the_scale) #/f[0].header["EXPTPIPE"]
-            weights[:len(f[0].data)] = 1./ (f[1].data*the_scale**2.) #f[0].header["EXPTPIPE"]**2. / (f[1].data*the_scale**2.)
-        else:
-            fluxes[:len(f[0].data)] = f[0].data*the_scale
-            weights[:len(f[0].data)] = 1. /(f[1].data*the_scale**2.)
+            
+        fluxes[:len(f[0].data)] = f[0].data*the_scale
+        weights[:len(f[0].data)] = 1. /(f[1].data*the_scale**2.)
 
             
         zenith_angle = 90. - f[0].header["ALTITUDE"]
@@ -117,7 +114,7 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings, blue_l
 
         for i in range(len(blue_lambs)):
             xclamb, yclamb = get_xy_lambda(blue_lambs[i], zenith_angle = zenith_angle, parallactic_angle = parallactic_angle, x0 = xc, y0 = yc)
-            if (abs(xclamb) <= settings["max_centroid"][0]) and (abs(yclamb) <= settings["max_centroid"][0]):
+            if (abs(xclamb) <= settings["max_centroid"]) and (abs(yclamb) <= settings["max_centroid"]):
                 pass
             else:
                 fluxes[i] = 0.
@@ -125,7 +122,6 @@ def read_snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb, settings, blue_l
 
 
         f.close()
-
 
     return fluxes, weights
 
@@ -185,15 +181,17 @@ def select_nights_and_files(settings):
 
 
     print "Checking SNR..."
-    for i in range(len(fl_list))[::-1]:
+    for i in tqdm.tqdm(range(len(fl_list))[::-1]):
         f = pyfits.open(fl_list[i])
         SNR = f[0].data/sqrt(f[1].data)
         assert all(SNR > -100) and all(SNR < 10000), "Weird SNR!" + fl_list[i]
+        OBJECT = f[0].header["OBJECT"]
         f.close()
 
-        if any(SNR < settings["minimum_SNR"]):
-            print fl_list[i], "has a low SNR!", median(SNR)
-            del fl_list[i]
+        if settings["calibrate_these_targets"].count(OBJECT) == 0:
+            if any(SNR < settings["minimum_SNR"]) or (sqrt(dot(SNR, SNR)) < settings["minimum_quadSNR"]):
+                print fl_list[i], "has a low SNR!", "median(SNR)", median(SNR), "min(SNR)", min(SNR), OBJECT
+                del fl_list[i]
     print "Remaining files ", len(fl_list)
 
 
@@ -234,10 +232,13 @@ def select_nights_and_files(settings):
     header_keys = ["ALTITUDE", "AZIMUTH", "JD", "HA", "EFFTIME",#"EXPTPIPE",
                    "ES_CHI2_B", "ES_CHI2_R", "ES_PARAN_B", "ES_PARAN_R",
                    "ES_XC_B", "ES_XC_R", "ES_YC_B", "ES_YC_R",
-                   "ES_XY_B", "ES_XY_R", "ES_E0_B", "ES_E0_R",
-                   "ES_A0_B", "ES_A0_R", "ES_A1_B", "ES_A1_R",
-                   "ES_A2_B", "ES_A2_R", "SEEING_B", "SEEING_R",
+                   #"ES_XY_B", "ES_XY_R", "ES_E0_B", "ES_E0_R",
+                   #"ES_A0_B", "ES_A0_R",
+                   "ES_SRWID", "ES_SRPOW", #"ES_A1_B", "ES_A1_R",
+                   #"ES_A2_B", "ES_A2_R",
+                   "SEEING_B", "SEEING_R",
                    "DICHR_NT", "DICHR_DF",
+                   "OBSERVER",
                    "HUMIDITY", "WINDSPD", "WINDDIR", "INSTTEMP", "TINSID", "TOUTSD",
                    "OFFMASK1", "OFFMASK2", "SIGMASK", "ARCOFF", "ARCSCA", "SCIOFF", "SCISCA", "SATURAT1", "SATURAT2",
                    "ES_SFLUX_B", "ES_SFLUX_R", "ES_TFLUX_B", "ES_TFLUX_R",
@@ -250,14 +251,14 @@ def select_nights_and_files(settings):
     blue_lambs = None
 
 
-    for i in range(len(possible_inputs["red_files"])):
+    for i in tqdm.tqdm(range(len(possible_inputs["red_files"]))):
 
         if not isNone(possible_inputs["red_files"][i]):
             # If red file found, load target from that
             f = pyfits.open(possible_inputs["red_files"][i])
             possible_inputs["targets"].append(f[0].header["OBJECT"])
             
-            possible_inputs["airmasses"].append(f[0].header[settings["airmass_key"][0]])
+            possible_inputs["airmasses"].append(f[0].header[settings["airmass_key"]])
 
             for key in header_keys:
                 if key[-2:] != "_B" and key[-2:] != "_R":
@@ -269,7 +270,7 @@ def select_nights_and_files(settings):
         else:
             f = pyfits.open(possible_inputs["blue_files"][i])
             possible_inputs["targets"].append(f[0].header["OBJECT"])
-            possible_inputs["airmasses"].append(f[0].header[settings["airmass_key"][0]])
+            possible_inputs["airmasses"].append(f[0].header[settings["airmass_key"]])
 
             for key in header_keys:
                 if key[-2:] != "_B" and key[-2:] != "_R":
@@ -358,9 +359,9 @@ def select_nights_and_files(settings):
        
 
     print "Filtering based on ES parameters?"
-    if settings["cuts_to_apply"] != [None]:
+    if settings["cuts_to_apply"] != None:
         print "Filtering based on ES parameters... files now", len(possible_inputs["red_files"])
-        [parname, minval, maxval, shortlong, redblue] = readcol(settings["cuts_to_apply"][0], 'affaa')
+        [parname, minval, maxval, shortlong, redblue] = readcol(settings["cuts_to_apply"], 'affaa')
         
         for i in range(len(possible_inputs["targets"])):
             for j in range(len(parname)):
@@ -443,23 +444,31 @@ def select_nights_and_files(settings):
 
     
     
-    for night in sort(list(set(list(possible_inputs["nights"])))):        
-        inds = where(possible_inputs["nights"] == night)
-        
-        this_night_red = possible_inputs["red_files"][inds]
-        this_night_blue = possible_inputs["blue_files"][inds]
+    are_calib_targets = array([settings["calibrate_these_targets"].count(item) for item in possible_inputs["targets"]])
+
+    for night in tqdm.tqdm(sort(list(set(list(possible_inputs["nights"]))))):
+
+        non_calib_inds = where((possible_inputs["nights"] == night)*(1 - are_calib_targets))
+
+
+        this_night_red = possible_inputs["red_files"][non_calib_inds] # For counting purposes only
+        this_night_blue = possible_inputs["blue_files"][non_calib_inds]
 
         this_night_red = [item for item in this_night_red if not isNone(item)]
         this_night_blue = [item for item in this_night_blue if not isNone(item)]
 
-        dairmass = max(possible_inputs["airmasses"][inds]) - min(possible_inputs["airmasses"][inds])
-        is_this_a_good_night = [len(this_night_red) >= settings["min_obs_per_night"][0], len(this_night_blue) >= settings["min_obs_per_night"][0], dairmass >= settings["min_airmass_range"][0]]
+        if len(non_calib_inds[0]) > 0:
+            dairmass = max(possible_inputs["airmasses"][non_calib_inds]) - min(possible_inputs["airmasses"][non_calib_inds])
+        else:
+            dairmass = 0
+        is_this_a_good_night = [len(this_night_red) >= settings["min_obs_per_night"], len(this_night_blue) >= settings["min_obs_per_night"], dairmass >= settings["min_airmass_range"]]
 
         if all(is_this_a_good_night):
             print "Found useful night ", night
             aux_info["night_names"].append(night)
 
-            
+            inds = where(possible_inputs["nights"] == night)
+
             for ind in inds[0]:
                 aux_info["obs_standard_names"].append(possible_inputs["targets"][ind])
                 stan_data["obs_airmasses"].append(possible_inputs["airmasses"][ind])
@@ -472,11 +481,15 @@ def select_nights_and_files(settings):
 
             stan_data["n_night"] += 1
         else:
-            print "Not enough data for night ", night, possible_inputs["red_files"][inds], possible_inputs["blue_files"][inds], len(this_night_red), len(this_night_blue), dairmass, is_this_a_good_night
+            print "Not enough data for night ", night, possible_inputs["red_files"][non_calib_inds], possible_inputs["blue_files"][non_calib_inds], len(this_night_red), len(this_night_blue), dairmass, is_this_a_good_night
 
     for key in header_keys:
         assert len(aux_info[key]) == len(stan_data["obs_airmasses"])
 
+
+    aux_info["observer_names"] = list(unique(aux_info["OBSERVER"]))
+    aux_info["OBSERVERIND"] = array([aux_info["observer_names"].index(item) for item in aux_info["OBSERVER"]])
+    
     
     print "Ready to read:"
     for i in range(len(aux_info["red_files"])):
@@ -489,8 +502,11 @@ def select_nights_and_files(settings):
     
     
 def read_data():
-    settings = read_params("paramfile.txt", not_a_list = ["uncertainty_floor", "SNIFS_in_counts", "uncertainty_on_fundamental",
-                                                          "bad_list_file", "start_from_samples", "input_files", "blue_name", "red_name", "run_mcmc", "robust_gray"])
+    settings = read_params("paramfile.txt", single_vals = ["uncertainty_floor", "SNIFS_in_counts", "uncertainty_on_fundamental",
+                                                           "bad_list_file", "start_from_samples", "input_files", "blue_name", "red_name", "run_mcmc", "robust_gray",
+                                                           "fix_XY", "minimum_SNR", "minimum_quadSNR", "cuts_to_apply", "airmass_key", "min_obs_per_night",
+                                                           "min_airmass_range", "max_centroid", "BD+17_bin_count"],
+                           list_vals = ["use_only_these_stars", "exclude_these_stars", "fund_standard_list", "fund_standard_suffix", "calibrate_these_targets"])
 
     if not settings.has_key("blue_name"):
         settings["blue_name"] = "_4_038_100_"
@@ -499,6 +515,12 @@ def read_data():
         settings["run_mcmc"] = True
     if not settings.has_key("bad_list_file"):
         settings["bad_list_file"] = None
+    if settings["calibrate_these_targets"] == [None]:
+        settings["calibrate_these_targets"] = []
+
+    settings["fund_standard_list"] = settings["fund_standard_list"] + settings["calibrate_these_targets"]
+    assert len(unique(settings["fund_standard_list"])) == len(settings["fund_standard_list"])
+
 
     aux_info, stan_data = select_nights_and_files(settings)
     
@@ -506,10 +528,22 @@ def read_data():
     stan_data["lambs"] = concatenate((aux_info["blue_lambs"], aux_info["red_lambs"]))
     stan_data["n_lamb"] = len(stan_data["lambs"])
 
+    
+    # This is the place to add BD+17 epochs
+    if settings.get("BD+17_bin_count", 0) > 0:
+        BD17_count = 0.
+        
+        for i in range(len(aux_info["obs_standard_names"])):
+            if aux_info["obs_standard_names"][i] == "BD+174708":
+                aux_info["obs_standard_names"][i] = "BD+174708_%03i" % int(floor(BD17_count/settings["BD+17_bin_count"]))
+                BD17_count += 1.
+
+
     print aux_info["obs_standard_names"]
     aux_info["standard_names"] = list(unique(list(aux_info["obs_standard_names"])))
     stan_data["n_standard"] = len(aux_info["standard_names"])
     stan_data["n_fundstandard"] = len(settings["fund_standard_list"])
+    
 
     stan_data["obs_fundstandard"] = []
     stan_data["fund_stand_inds"] = []
@@ -530,16 +564,23 @@ def read_data():
                 else:
                     flux = read_file("../standards/" + fund_standard + suff, [0, 1], stan_data["lambs"], norm =1.e15) # Absolute calibration of a star
                 found_fund = 1
-        assert found_fund
+        assert found_fund, fund_standard
 
         #bad_flux_inds = where((flux == 0) + (isnan(flux)))
         #good_flux_inds = where((flux != 0)*(1 - isnan(flux)))
         #flux[bad_flux_inds] = median(flux[good_flux_inds])
         aux_info[fund_standard] = flux
-        stan_data["obs_fundstandard"].append(flux)
+
+        if settings["calibrate_these_targets"].count(fund_standard):
+            print fund_standard, "is to be calibrated. Substituting ones."
+            stan_data["obs_fundstandard"].append(ones(len(stan_data["lambs"]), dtype=float64))
+        else:
+            print "Appending ", fund_standard
+            stan_data["obs_fundstandard"].append(flux)
 
     stan_data = get_ES_XCYC_of_lamb(stan_data, aux_info)
     stan_data = get_dxdy_of_lamb(stan_data, aux_info)
+
     for key in ["ES_XC", "ES_YC"]:
         save_img(stan_data[key], key + ".fits")
 
@@ -563,13 +604,14 @@ def read_data():
     stan_data["obs_fluxes"] = []
     stan_data["obs_gray_errs"] = []
     stan_data["scaled_HAs"] = []
+    stan_data["good_observations"] = []
     weights = []
 
     obs_count = 0
-    for blue_file, red_file, standard_name, HA in zip(aux_info["blue_files"], aux_info["red_files"], aux_info["obs_standard_names"], aux_info["HA"]):
+    for blue_file, red_file, standard_name, HA in tqdm.tqdm(zip(aux_info["blue_files"], aux_info["red_files"], aux_info["obs_standard_names"], aux_info["HA"])):
         print "Reading ", obs_count, blue_file, red_file, HA
         #snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb)
-        flux, weight = read_snf_fits(the_file2 = red_file, the_file4 = blue_file, SNIFS_in_counts = settings["SNIFS_in_counts"], nlamb = stan_data["n_lamb"], settings = settings, blue_lambs = aux_info["blue_lambs"], red_lambs = aux_info["red_lambs"])
+        flux, weight = read_snf_fits(the_file2 = red_file, the_file4 = blue_file, nlamb = stan_data["n_lamb"], settings = settings, blue_lambs = aux_info["blue_lambs"], red_lambs = aux_info["red_lambs"])
 
         stan_data["obs_fluxes"].append(flux)
         weights.append(weight/(1. + weight*(flux*settings["uncertainty_floor"])**2.)
@@ -578,18 +620,25 @@ def read_data():
 
         stan_data["scaled_HAs"].append(str_to_HA(HA)/90.)
 
+        if settings["calibrate_these_targets"].count(standard_name):
+            stan_data["good_observations"].append(0)
+        else:
+            stan_data["good_observations"].append(1)
+
 
         obs_count += 1
+
+    stan_data["good_observations"] = array(stan_data["good_observations"])
+
+    print "Total Observations", len(stan_data["good_observations"])
+    print "Total (Minus Calibration)", sum(stan_data["good_observations"])
 
 
     # Set settings
 
 
-    max_flux = array(stan_data["obs_fluxes"]).max()
-    print "max_flux", max_flux
+
     stan_data["obs_errs"] = 1./sqrt(array(weights))
-    bad_inds = where(isnan(stan_data["obs_errs"]) + isinf(stan_data["obs_errs"]))
-    stan_data["obs_errs"][bad_inds] = max_flux*100.
 
     stan_data["n_obs"] = len(stan_data["obs_fluxes"])
     stan_data["n_lamb_second"] = 100
@@ -600,21 +649,30 @@ def read_data():
     aux_info["initial_standards"] = {}
     stan_data["mean_first_order"] = []
 
-    for standard in aux_info["standard_names"]:
+    for standard in tqdm.tqdm(aux_info["standard_names"]):
+        if (settings.get("BD+17_bin_count", 0) > 0) and standard.count("BD+174708"):
+            read_standard = standard.split("_")[0]
+        else:
+            read_standard = standard
+
         try:
-            print "Reading initial standard ", standard
-            std_flux = read_file("../standards/" + standard + ".fits", ["WAVELENGTH", "FLUX"], stan_data["lambs"], norm =1.e15)
+            print "Reading initial standard ", standard, read_standard
+            std_flux = read_file("../standards/" + read_standard + ".fits", ["WAVELENGTH", "FLUX"], stan_data["lambs"], norm =1.e15)
         except:
-            print "Something went wrong! Trying ascii file! ", standard
-            std_flux = read_file("../standards/" + standard + ".ascii", [0,1], stan_data["lambs"], norm =1.e15)
+            print "Something went wrong! Trying ascii file! ", standard, read_standard
+            std_flux = read_file("../standards/" + read_standard + ".ascii", [0,1], stan_data["lambs"], norm =1.e15)
 
         good_inds = where(std_flux > 0)
         bad_inds = where(std_flux == 0)
         std_flux[bad_inds] = std_flux[good_inds].min()
 
-        aux_info["initial_standards"][standard] = std_flux        
-        inds = where((stan_data["lambs"] > 5000)*(stan_data["lambs"] < 5100))
-        stan_data["mean_first_order"].append(mean(std_flux[inds]))
+        if settings["calibrate_these_targets"].count(standard) == 0:
+            aux_info["initial_standards"][standard] = std_flux
+            inds = where((stan_data["lambs"] > 5000)*(stan_data["lambs"] < 5100))
+            stan_data["mean_first_order"].append(mean(std_flux[inds]))
+        else:
+            stan_data["mean_first_order"].append(1.0)
+
 
     f = pyfits.open("../atmosphere/calibration_basis.fits")
     stan_data["calib_coeff_matrix"] = transpose(f[0].data)
@@ -809,7 +867,7 @@ def get_ES_XCYC_of_lamb(stan_data, aux_info):
     stan_data["ES_XC"] = []
     stan_data["ES_YC"] = []
 
-    for i in range(len(aux_info["ALTITUDE"])):
+    for i in tqdm.trange(len(aux_info["ALTITUDE"])):
         stan_data["ES_XC"].append([])
         stan_data["ES_YC"].append([])
 
@@ -856,7 +914,7 @@ def get_dxdy_of_lamb(stan_data, aux_info):
 
     tmpxs = []
     tmpys = []
-    for i in range(len(aux_info["ALTITUDE"])):
+    for i in tqdm.trange(len(aux_info["ALTITUDE"])):
         tmpx = cos(aux_info["ALTITUDE"][i]/57.2957795)*cos(aux_info["AZIMUTH"][i]/57.2957795)
         tmpy = cos(aux_info["ALTITUDE"][i]/57.2957795)*sin(aux_info["AZIMUTH"][i]/57.2957795)
         
