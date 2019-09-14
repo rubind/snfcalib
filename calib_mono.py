@@ -94,14 +94,15 @@ def get_basis(nodes, zero_ind, kind = 'quadratic', plot_name = "basis.pdf"):
 
 
 def initfn():
-    print(("Running initfn! lognotlinearflux SNIFS_in_counts", opts.lognotlinearflux, settings["SNIFS_in_counts"]))
+    print("Running initfn! lognotlinearflux SNIFS_in_counts", opts.lognotlinearflux, settings["SNIFS_in_counts"])
 
     if opts.lognotlinearflux == 0:
         est_standards_par = []
         
         for i in range(stan_data["n_standard"]):
             if stan_data["nonfund_stand_inds"].count(i):
-                print((aux_info["standard_names"][i], " is not fundamental"))
+                print(aux_info["standard_names"][i], " is not fundamental")
+
                 est_standards_par.append(   (aux_info["initial_standards"][aux_info["standard_names"][i]])[ind]   )
 
         
@@ -132,7 +133,9 @@ def initfn():
 
         for i in range(stan_data["n_standard"]):
             if stan_data["nonfund_stand_inds"].count(i):
-                print((aux_info["standard_names"][i], " is not fundamental"))
+
+                print(aux_info["standard_names"][i], " is not fundamental")
+
                 est_standards_par.append(   -2.5*log10((aux_info["initial_standards"][aux_info["standard_names"][i]])[ind]) + random.normal()*0.01   )
         
         return dict(est_standards_par = est_standards_par,
@@ -205,7 +208,12 @@ if subprocess.getstatusoutput("ls save.pickle")[0] != 0:
 
 subprocess.getoutput("mkdir standards_txt")
 subprocess.getoutput("mkdir pickle_files")
-(orig_stan_data, settings, aux_info) = pickle.load(open("save.pickle", 'rb'), encoding='latin1')
+
+try:
+    (orig_stan_data, settings, aux_info) = pickle.load(open("save.pickle", 'rb'))
+except:
+    (orig_stan_data, settings, aux_info) = pickle.load(open("save.pickle", 'rb'), encoding="latin1")
+
 
 
 #winds = arange(0, orig_stan_data["n_lamb"])#, 20)
