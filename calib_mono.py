@@ -9,9 +9,9 @@ use("PDF")
 import matplotlib.pyplot as plt
 import time
 from os import getcwd
-import cPickle as pickle
+import pickle as pickle
 from DavidsNM import save_img
-import commands
+import subprocess
 import sys
 import argparse
 from scipy.interpolate import interp1d, RectBivariateSpline
@@ -94,14 +94,14 @@ def get_basis(nodes, zero_ind, kind = 'quadratic', plot_name = "basis.pdf"):
 
 
 def initfn():
-    print "Running initfn! lognotlinearflux SNIFS_in_counts", opts.lognotlinearflux, settings["SNIFS_in_counts"]
+    print(("Running initfn! lognotlinearflux SNIFS_in_counts", opts.lognotlinearflux, settings["SNIFS_in_counts"]))
 
     if opts.lognotlinearflux == 0:
         est_standards_par = []
         
         for i in range(stan_data["n_standard"]):
             if stan_data["nonfund_stand_inds"].count(i):
-                print aux_info["standard_names"][i], " is not fundamental"
+                print((aux_info["standard_names"][i], " is not fundamental"))
                 est_standards_par.append(   (aux_info["initial_standards"][aux_info["standard_names"][i]])[ind]   )
 
         
@@ -132,7 +132,7 @@ def initfn():
 
         for i in range(stan_data["n_standard"]):
             if stan_data["nonfund_stand_inds"].count(i):
-                print aux_info["standard_names"][i], " is not fundamental"
+                print((aux_info["standard_names"][i], " is not fundamental"))
                 est_standards_par.append(   -2.5*log10((aux_info["initial_standards"][aux_info["standard_names"][i]])[ind]) + random.normal()*0.01   )
         
         return dict(est_standards_par = est_standards_par,
@@ -188,8 +188,8 @@ parser.add_argument("--fitsecondorder", help="Fit for second-order light. Requir
 
 opts = parser.parse_args()
 
-print "opts:"
-print opts
+print("opts:")
+print(opts)
 
 ind = opts.ind
 
@@ -198,14 +198,14 @@ assert opts.fitsflux == 0
 assert opts.fitxy == 0
 
 
-if commands.getstatusoutput("ls save.pickle")[0] != 0:
-    print "Couldn't find save.pickle!"
+if subprocess.getstatusoutput("ls save.pickle")[0] != 0:
+    print("Couldn't find save.pickle!")
     assert 0
 
 
-commands.getoutput("mkdir standards_txt")
-commands.getoutput("mkdir pickle_files")
-(orig_stan_data, settings, aux_info) = pickle.load(open("save.pickle", 'rb'))
+subprocess.getoutput("mkdir standards_txt")
+subprocess.getoutput("mkdir pickle_files")
+(orig_stan_data, settings, aux_info) = pickle.load(open("save.pickle", 'rb'), encoding='latin1')
 
 
 #winds = arange(0, orig_stan_data["n_lamb"])#, 20)
@@ -264,17 +264,17 @@ if opts.averagenotindex > 0:
     tmp_S_to_N = stan_data["obs_fluxes"]/stan_data["obs_errs"]
     good_inds = where(1 - isnan(tmp_S_to_N) - isinf(tmp_S_to_N))
 
-    print("Max S/N", tmp_S_to_N[good_inds].max())
-    print("Min S/N", tmp_S_to_N[good_inds].min())
-    print("Min S/N", sort(tmp_S_to_N[good_inds])[:20])
-    print("Median S/N", median(tmp_S_to_N[good_inds]))
+    print(("Max S/N", tmp_S_to_N[good_inds].max()))
+    print(("Min S/N", tmp_S_to_N[good_inds].min()))
+    print(("Min S/N", sort(tmp_S_to_N[good_inds])[:20]))
+    print(("Median S/N", median(tmp_S_to_N[good_inds])))
 
 else:
-    print("Picking out index ", ind)
+    print(("Picking out index ", ind))
     for key in ["obs_fluxes", "obs_errs", "obs_fundstandard"]:
         stan_data[key] = array(stan_data[key])[:,ind]
 
-print stan_data["obs_fluxes"].shape
+print(stan_data["obs_fluxes"].shape)
 
 inds = where((stan_data["obs_fluxes"] <= 0) + isnan(stan_data["obs_fluxes"]) + isinf(stan_data["obs_fluxes"]) + isnan(stan_data["obs_errs"]) + isinf(stan_data["obs_errs"]) + (stan_data["obs_exptime"] < 0.2))
 stan_data["good_observations"][inds] = 0
@@ -283,9 +283,9 @@ stan_data["good_observations"][inds] = 0
 if opts.lognotlinearflux == 1:
     low_SN_inds = where((stan_data["obs_fluxes"] < stan_data["obs_errs"]*9.)*(stan_data["good_observations"] == 1))
     if len(low_SN_inds[0]) > 0:
-        print "Low S/N found! "
-        print low_SN_inds
-        print stan_data["obs_fluxes"][low_SN_inds]/stan_data["obs_errs"][low_SN_inds]
+        print("Low S/N found! ")
+        print(low_SN_inds)
+        print(stan_data["obs_fluxes"][low_SN_inds]/stan_data["obs_errs"][low_SN_inds])
         assert 0, "Low S/N!"
     
 
@@ -295,9 +295,9 @@ if opts.lognotlinearflux == 1:
 
 
 inds = where(isnan(stan_data["obs_fluxes"]) + isinf(stan_data["obs_fluxes"]) + isnan(stan_data["obs_errs"]) + isinf(stan_data["obs_errs"]))
-print "Good observations", sum(stan_data["good_observations"])
+print("Good observations", sum(stan_data["good_observations"]))
 stan_data["good_observations"][inds] = 0
-print "After masking ", sum(stan_data["good_observations"])
+print("After masking ", sum(stan_data["good_observations"]))
 
 
 
@@ -335,7 +335,7 @@ for i in range(len(aux_info["ALTITUDE"])):
 
 
 stan_data["dairmass_dt"] = array(stan_data["obs_airmasses"]) - 1./sin(array(aux_info["ALTITUDE"])/(180./pi))
-print "dairmass_dt", std(stan_data["dairmass_dt"]), len(stan_data["dairmass_dt"])
+print("dairmass_dt", std(stan_data["dairmass_dt"]), len(stan_data["dairmass_dt"]))
 stan_data["obs_EWNS"] = array([min(az, abs(180 - az), abs(360 - az))/90. for az in aux_info["AZIMUTH"]])
 
 plt.figure()
@@ -346,9 +346,9 @@ plt.close()
 
 
 if ind < len(aux_info["blue_lambs"]):
-    (x1d, y1d, pltz) = pickle.load(open("../blue_dx.pickle", 'rb'))
+    (x1d, y1d, pltz) = pickle.load(open("../blue_dx.pickle", 'rb'), encoding='latin1')
 else:
-    (x1d, y1d, pltz) = pickle.load(open("../red_dy.pickle", 'rb'))
+    (x1d, y1d, pltz) = pickle.load(open("../red_dy.pickle", 'rb'), encoding='latin1')
 
 ifndxdy = RectBivariateSpline(x1d, y1d, pltz, kx = 1, ky = 1)
 
@@ -434,7 +434,7 @@ for i in range(stan_data["n_obs"]):
     JD_wrt_mid.append(aux_info["JD"][i] - JD_night)
 
 stan_data["JD_wrt_mid"] = JD_wrt_mid
-print "JD_wrt_mid", JD_wrt_mid
+print("JD_wrt_mid", JD_wrt_mid)
 
 obs_seasons = []
 for i in range(stan_data["n_night"]):
@@ -452,7 +452,7 @@ stan_data["n_season"] = opts.nseason
 stan_data["obs_seasons"] = array(obs_seasons)
 stan_data["obs_seasons"] -= stan_data["obs_seasons"].min() # Just in case no Winter data!
 
-print 'list(stan_data["obs_seasons"])', list(stan_data["obs_seasons"]), len(stan_data["obs_seasons"])
+print('list(stan_data["obs_seasons"])', list(stan_data["obs_seasons"]), len(stan_data["obs_seasons"]))
 
 [B12_x, B12_y, NA, NA, NA, B12_aero] = readcol("../atmosphere/atmosphericExtinction.txt", 'ff,fff,f')
 B12_fn = interp1d(B12_x, B12_y, kind = 'linear')
@@ -480,7 +480,7 @@ if opts.dumpstandata == 1:
     if opts.suff == "_A":
         pickle.dump(stan_data, open("stan_data_ind=%04i.pickle" % ind, 'wb'))
     else:
-        print "Not dumping stan_data"
+        print("Not dumping stan_data")
 
 fit = pystan.stan(file=stanfl, data=stan_data,
                   iter=opts.iter, chains=4, n_jobs = 8,# sample_file = getcwd() + "/calib_samples.dat",
@@ -490,7 +490,7 @@ fit_params = fit.extract(permuted=True)
 
 
 fit_params_pfl_name = "pickle_files/pickle_%04i_wv=%.3f%s.txt" % (ind, stan_data["lambs"][ind], opts.suff)
-print "fit_params_pfl_name", fit_params_pfl_name
+print("fit_params_pfl_name", fit_params_pfl_name)
 
 
 if opts.lightpickles == 0:
@@ -517,16 +517,16 @@ else:
 
 
 for i in range(stan_data["n_standard"]):
-    print median(est_standards[:,i]), std(est_standards[:,i]), aux_info["standard_names"][i], stan_data["lambs"][ind]
+    print(median(est_standards[:,i]), std(est_standards[:,i]), aux_info["standard_names"][i], stan_data["lambs"][ind])
     standard_measures[aux_info["standard_names"][i]].append(median(est_standards[:,i]))
     standard_dmeasures[aux_info["standard_names"][i]].append(NMAD(est_standards[:,i]))
 
 wvals.append(stan_data["lambs"][ind])
 
 for key in fit_params:
-    print key, median(fit_params[key])
+    print(key, median(fit_params[key]))
 
-print fit
+print(fit)
 
 """
 for key in standard_measures:

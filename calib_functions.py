@@ -6,8 +6,8 @@ from copy import deepcopy
 import glob
 from scipy.interpolate import interp1d, RectBivariateSpline
 import time
-import cPickle as pickle
-import commands
+import pickle as pickle
+import subprocess
 import astropy.io.fits as pyfits
 import os
 from DavidsNM import save_img
@@ -27,26 +27,26 @@ def read_params(the_file, single_vals, list_vals):
             try:
                 if single_vals.count(parsed[0]):
                     the_dict[parsed[0]] = eval(parsed[1])
-                    print "Read %s as number" % parsed[0]
+                    print("Read %s as number" % parsed[0])
                 elif list_vals.count(parsed[0]):
                     the_dict[parsed[0]] = [eval(item) for item in parsed[1:]]
-                    print "Read %s as list of numbers" % parsed[0]
+                    print("Read %s as list of numbers" % parsed[0])
             except:
                 if single_vals.count(parsed[0]):
                     the_dict[parsed[0]] = parsed[1]
-                    print "Read %s as string" % parsed[0]
+                    print("Read %s as string" % parsed[0])
                 elif list_vals.count(parsed[0]):
                     the_dict[parsed[0]] = [item for item in parsed[1:]]
-                    print "Read %s as a list of strings" % parsed[0]
+                    print("Read %s as a list of strings" % parsed[0])
     return the_dict
 
 
 
 def read_file(the_file, columns_or_keys, wavelengths, norm=1):
-    print "Reading ", the_file
+    print("Reading ", the_file)
     if the_file.count(".fits"):
         f = pyfits.open(the_file)
-        print f.info()
+        print(f.info())
         x_vals = f[1].data[columns_or_keys[0]]
         y_vals = f[1].data[columns_or_keys[1]]
         f.close()
@@ -159,10 +159,10 @@ print isNone(array([None, 1]))
 
 def select_nights_and_files(settings):
     if not isNone(settings["bad_list_file"]):
-        print "Reading bad_list_file"
+        print("Reading bad_list_file")
         assert os.path.isfile(settings["bad_list_file"]), settings["bad_list_file"] + " doesn't exist!"
         bad_fits_files = readcol(settings["bad_list_file"], 'a')[0]
-        print "bad_fits_files ", bad_fits_files
+        print("bad_fits_files ", bad_fits_files)
     else:
         bad_fits_files = []
     
@@ -170,18 +170,18 @@ def select_nights_and_files(settings):
     possible_inputs = {}
 
     fl_list = glob.glob(settings["input_files"])
-    print "Read ", len(fl_list)
+    print("Read ", len(fl_list))
     for i in range(len(fl_list))[::-1]:
         if any([fl_list[i].count(item) for item in bad_fits_files]):
-            print "Bad file! ", fl_list[i]
+            print("Bad file! ", fl_list[i])
             del fl_list[i]
 
-    print "Excluding bad ", len(fl_list)
+    print("Excluding bad ", len(fl_list))
     
 
 
-    print "Checking SNR..."
-    for i in tqdm.tqdm(range(len(fl_list))[::-1]):
+    print("Checking SNR...")
+    for i in tqdm.tqdm(list(range(len(fl_list)))[::-1]):
         f = pyfits.open(fl_list[i])
         SNR = f[0].data/sqrt(f[1].data)
         assert all(SNR > -100) and all(SNR < 10000), "Weird SNR!" + fl_list[i]
@@ -190,9 +190,9 @@ def select_nights_and_files(settings):
 
         if settings["calibrate_these_targets"].count(OBJECT) == 0:
             if any(SNR < settings["minimum_SNR"]) or (sqrt(dot(SNR, SNR)) < settings["minimum_quadSNR"]):
-                print fl_list[i], "has a low SNR!", "median(SNR)", median(SNR), "min(SNR)", min(SNR), OBJECT
+                print(fl_list[i], "has a low SNR!", "median(SNR)", median(SNR), "min(SNR)", min(SNR), OBJECT)
                 del fl_list[i]
-    print "Remaining files ", len(fl_list)
+    print("Remaining files ", len(fl_list))
 
 
     possible_inputs["red_files"] = []
@@ -226,7 +226,7 @@ def select_nights_and_files(settings):
             possible_inputs["nights"].append(redfl.split("/")[-1].replace("spec_P", "")[:6])
 
     
-    print "Reading targets from fits files..."
+    print("Reading targets from fits files...")
     possible_inputs["targets"] = []
     possible_inputs["airmasses"] = []
     header_keys = ["ALTITUDE", "AZIMUTH", "JD", "HA", "EFFTIME",#"EXPTPIPE",
@@ -251,7 +251,7 @@ def select_nights_and_files(settings):
     blue_lambs = None
 
 
-    for i in tqdm.tqdm(range(len(possible_inputs["red_files"]))):
+    for i in tqdm.tqdm(list(range(len(possible_inputs["red_files"])))):
 
         if not isNone(possible_inputs["red_files"][i]):
             # If red file found, load target from that
@@ -326,19 +326,19 @@ def select_nights_and_files(settings):
                 if key[-2:] == "_B":
                     possible_inputs[key].append(None)
 
-        print ".",
-    print
+        print(".", end=' ')
+    print()
 
 
     for key in possible_inputs:
         possible_inputs[key] = array(possible_inputs[key])
         assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key])) + str(possible_inputs[key])
 
-    print "Selecting stars..."
+    print("Selecting stars...")
 
-    print 'settings["use_only_these_stars"]', settings["use_only_these_stars"] 
+    print('settings["use_only_these_stars"]', settings["use_only_these_stars"]) 
     if settings["use_only_these_stars"] != [None]:
-        print "Selecting only these stars..."
+        print("Selecting only these stars...")
         inds = where(
             [settings["use_only_these_stars"].count(item) > 0 for item in possible_inputs["targets"]])
 
@@ -349,7 +349,7 @@ def select_nights_and_files(settings):
         assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key]))
 
     if settings["exclude_these_stars"] != [None]:
-        print "Removing these stars..."
+        print("Removing these stars...")
 
         good_mask = [settings["exclude_these_stars"].count(item) == 0 for item in possible_inputs["targets"]]
         inds = where(good_mask)
@@ -358,9 +358,9 @@ def select_nights_and_files(settings):
             possible_inputs[key] = array(possible_inputs[key][inds])
        
 
-    print "Filtering based on ES parameters?"
+    print("Filtering based on ES parameters?")
     if settings["cuts_to_apply"] != None:
-        print "Filtering based on ES parameters... files now", len(possible_inputs["red_files"])
+        print("Filtering based on ES parameters... files now", len(possible_inputs["red_files"]))
         [parname, minval, maxval, shortlong, redblue] = readcol(settings["cuts_to_apply"], 'affaa')
         
         for i in range(len(possible_inputs["targets"])):
@@ -389,7 +389,7 @@ def select_nights_and_files(settings):
         for key in possible_inputs:
             possible_inputs[key] = array(possible_inputs[key][inds])
 
-        print "Files left ", len(possible_inputs["red_files"])
+        print("Files left ", len(possible_inputs["red_files"]))
 
  
 
@@ -397,7 +397,7 @@ def select_nights_and_files(settings):
     for targ in unique(possible_inputs["targets"]):
         # After filtering is done
         inds = where(possible_inputs["targets"] == targ)
-        print "For ", targ, ", ", len(inds[0]), " observations"
+        print("For ", targ, ", ", len(inds[0]), " observations")
         
         these_red = possible_inputs["red_files"][inds]
         these_blue = possible_inputs["blue_files"][inds]
@@ -407,10 +407,10 @@ def select_nights_and_files(settings):
         these_blue = [item for item in these_blue if not isNone(item)]
 
         
-        print len(these_blue), len(these_red), " blue/red found"
+        print(len(these_blue), len(these_red), " blue/red found")
 
         if len(these_blue) == 0 or len(these_red) == 0:
-            print "Deleting ", targ
+            print("Deleting ", targ)
 
             inds = where(possible_inputs["targets"] != targ)
             for key in possible_inputs:
@@ -422,11 +422,11 @@ def select_nights_and_files(settings):
         assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key]))
 
 
-    print "Sorting..."
+    print("Sorting...")
     
     inds = argsort(possible_inputs["nights"])
 
-    print "Argsorted"
+    print("Argsorted")
     for key in possible_inputs:
         possible_inputs[key] = array(possible_inputs[key][inds])
         assert len(possible_inputs[key]) == len(possible_inputs["targets"]), "Weird length for " + key + " " + str(len(possible_inputs[key]))
@@ -464,7 +464,7 @@ def select_nights_and_files(settings):
         is_this_a_good_night = [len(this_night_red) >= settings["min_obs_per_night"], len(this_night_blue) >= settings["min_obs_per_night"], dairmass >= settings["min_airmass_range"]]
 
         if all(is_this_a_good_night):
-            print "Found useful night ", night
+            print("Found useful night ", night)
             aux_info["night_names"].append(night)
 
             inds = where(possible_inputs["nights"] == night)
@@ -481,7 +481,7 @@ def select_nights_and_files(settings):
 
             stan_data["n_night"] += 1
         else:
-            print "Not enough data for night ", night, possible_inputs["red_files"][non_calib_inds], possible_inputs["blue_files"][non_calib_inds], len(this_night_red), len(this_night_blue), dairmass, is_this_a_good_night
+            print("Not enough data for night ", night, possible_inputs["red_files"][non_calib_inds], possible_inputs["blue_files"][non_calib_inds], len(this_night_red), len(this_night_blue), dairmass, is_this_a_good_night)
 
     for key in header_keys:
         assert len(aux_info[key]) == len(stan_data["obs_airmasses"])
@@ -491,9 +491,9 @@ def select_nights_and_files(settings):
     aux_info["OBSERVERIND"] = array([aux_info["observer_names"].index(item) for item in aux_info["OBSERVER"]])
     
     
-    print "Ready to read:"
+    print("Ready to read:")
     for i in range(len(aux_info["red_files"])):
-        print aux_info["blue_files"][i], aux_info["red_files"][i], stan_data["obs_nights"][i], stan_data["obs_airmasses"][i], aux_info["obs_standard_names"][i]
+        print(aux_info["blue_files"][i], aux_info["red_files"][i], stan_data["obs_nights"][i], stan_data["obs_airmasses"][i], aux_info["obs_standard_names"][i])
         
     
 
@@ -508,12 +508,12 @@ def read_data():
                                                            "min_airmass_range", "max_centroid", "BD+17_bin_count"],
                            list_vals = ["use_only_these_stars", "exclude_these_stars", "fund_standard_list", "fund_standard_suffix", "calibrate_these_targets"])
 
-    if not settings.has_key("blue_name"):
+    if "blue_name" not in settings:
         settings["blue_name"] = "_4_038_100_"
         settings["red_name"] = "_2_038_100_"
-    if not settings.has_key("run_mcmc"):
+    if "run_mcmc" not in settings:
         settings["run_mcmc"] = True
-    if not settings.has_key("bad_list_file"):
+    if "bad_list_file" not in settings:
         settings["bad_list_file"] = None
     if settings["calibrate_these_targets"] == [None]:
         settings["calibrate_these_targets"] = []
@@ -539,7 +539,7 @@ def read_data():
                 BD17_count += 1.
 
 
-    print aux_info["obs_standard_names"]
+    print(aux_info["obs_standard_names"])
     aux_info["standard_names"] = list(unique(list(aux_info["obs_standard_names"])))
     stan_data["n_standard"] = len(aux_info["standard_names"])
     stan_data["n_fundstandard"] = len(settings["fund_standard_list"])
@@ -548,14 +548,14 @@ def read_data():
     stan_data["obs_fundstandard"] = []
     stan_data["fund_stand_inds"] = []
 
-    if settings.has_key("robust_gray"):
+    if "robust_gray" in settings:
         stan_data["robust_gray"] = settings["robust_gray"]
     else:
         stan_data["robust_gray"] = 1
                 
 
     for fund_standard in settings["fund_standard_list"]:
-        print "Reading ", fund_standard
+        print("Reading ", fund_standard)
         found_fund = 0
         for suff in settings["fund_standard_suffix"]:
             if glob.glob("../standards/" + fund_standard + suff) != []:
@@ -572,10 +572,10 @@ def read_data():
         aux_info[fund_standard] = flux
 
         if settings["calibrate_these_targets"].count(fund_standard):
-            print fund_standard, "is to be calibrated. Substituting ones."
+            print(fund_standard, "is to be calibrated. Substituting ones.")
             stan_data["obs_fundstandard"].append(ones(len(stan_data["lambs"]), dtype=float64))
         else:
-            print "Appending ", fund_standard
+            print("Appending ", fund_standard)
             stan_data["obs_fundstandard"].append(flux)
 
     stan_data = get_ES_XCYC_of_lamb(stan_data, aux_info)
@@ -599,7 +599,7 @@ def read_data():
     aux_info["C12_atm"] = read_file("../atmosphere/atmosphericExtinction.txt", [0, 1], wavelengths = stan_data["lambs"])
    
 
-    print "Reading in spectra..."
+    print("Reading in spectra...")
 
     stan_data["obs_fluxes"] = []
     stan_data["obs_gray_errs"] = []
@@ -608,8 +608,8 @@ def read_data():
     weights = []
 
     obs_count = 0
-    for blue_file, red_file, standard_name, HA in tqdm.tqdm(zip(aux_info["blue_files"], aux_info["red_files"], aux_info["obs_standard_names"], aux_info["HA"])):
-        print "Reading ", obs_count, blue_file, red_file, HA
+    for blue_file, red_file, standard_name, HA in tqdm.tqdm(list(zip(aux_info["blue_files"], aux_info["red_files"], aux_info["obs_standard_names"], aux_info["HA"]))):
+        print("Reading ", obs_count, blue_file, red_file, HA)
         #snf_fits(the_file2, the_file4, SNIFS_in_counts, nlamb)
         flux, weight = read_snf_fits(the_file2 = red_file, the_file4 = blue_file, nlamb = stan_data["n_lamb"], settings = settings, blue_lambs = aux_info["blue_lambs"], red_lambs = aux_info["red_lambs"])
 
@@ -630,8 +630,8 @@ def read_data():
 
     stan_data["good_observations"] = array(stan_data["good_observations"])
 
-    print "Total Observations", len(stan_data["good_observations"])
-    print "Total (Minus Calibration)", sum(stan_data["good_observations"])
+    print("Total Observations", len(stan_data["good_observations"]))
+    print("Total (Minus Calibration)", sum(stan_data["good_observations"]))
 
 
     # Set settings
@@ -642,10 +642,10 @@ def read_data():
 
     stan_data["n_obs"] = len(stan_data["obs_fluxes"])
     stan_data["n_lamb_second"] = 100
-    print "HACK!!!!"*100
+    print("HACK!!!!"*100)
 
 
-    print "Reading initial standards..."
+    print("Reading initial standards...")
     aux_info["initial_standards"] = {}
     stan_data["mean_first_order"] = []
 
@@ -656,10 +656,10 @@ def read_data():
             read_standard = standard
 
         try:
-            print "Reading initial standard ", standard, read_standard
+            print("Reading initial standard ", standard, read_standard)
             std_flux = read_file("../standards/" + read_standard + ".fits", ["WAVELENGTH", "FLUX"], stan_data["lambs"], norm =1.e15)
         except:
-            print "Something went wrong! Trying ascii file! ", standard, read_standard
+            print("Something went wrong! Trying ascii file! ", standard, read_standard)
             std_flux = read_file("../standards/" + read_standard + ".ascii", [0,1], stan_data["lambs"], norm =1.e15)
 
         good_inds = where(std_flux > 0)
@@ -743,7 +743,7 @@ def read_from_samples(sample_file, line_indices = [-7]):
                     item_pos = 1
                     
 
-                if dimensions.has_key(base_var) == False:
+                if (base_var in dimensions) == False:
                     dimensions[base_var] = item_pos
                 else:
                     dimensions[base_var] = maximum(dimensions[base_var], item_pos)
@@ -756,9 +756,9 @@ def read_from_samples(sample_file, line_indices = [-7]):
             this_dim = concatenate(([len(line_indices)], dimensions[key]))
         except:
             this_dim = [len(line_indices), 1]
-        print "key, this_dim ", key, this_dim
+        print("key, this_dim ", key, this_dim)
         samples[key] = zeros(this_dim, dtype=float64)
-        print "key, shape ", key, samples[key].shape
+        print("key, shape ", key, samples[key].shape)
 
 
     for i in range(len(line_indices)):
@@ -778,16 +778,16 @@ def read_from_samples(sample_file, line_indices = [-7]):
 def standards_to_txt(sample_file, stan_data, aux_info, line_indices = [-7]):
     samples = read_from_samples(sample_file, line_indices)
 
-    import commands
-    commands.getoutput("rm -fr standards_txt")
-    commands.getoutput("mkdir standards_txt")
+    import subprocess
+    subprocess.getoutput("rm -fr standards_txt")
+    subprocess.getoutput("mkdir standards_txt")
 
     for i in range(stan_data["n_standard"]):
         stand = aux_info["standard_names"][i]
         mean_stand = samples["est_standards"][:,i,:]
-        print mean_stand.shape
+        print(mean_stand.shape)
         mean_stand = mean(mean_stand, axis = 0)
-        print mean_stand.shape
+        print(mean_stand.shape)
         writecol("standards_txt/%s.txt" % stand, [stan_data["lambs"], mean_stand])
 
         
