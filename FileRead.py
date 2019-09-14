@@ -38,8 +38,8 @@ def readcol(file, types, splitchar = None): # types = a = one word,s = string,i 
         lines = fread.read()
         fread.close()
     except:
-        print "Couldn't open file!"
-        print file
+        print("Couldn't open file!")
+        print(file)
         return lists
     lines = lines.split('\n')
 
@@ -65,11 +65,11 @@ def readcol(file, types, splitchar = None): # types = a = one word,s = string,i 
                         lists[i].append(eval(parsed[i]))
                 linecount += 1
             except:
-                print "Skipping ", line
+                print("Skipping ", line)
     else:
         return [lines]
     
-    print linecount, " lines read of ", len(lines)
+    print(linecount, " lines read of ", len(lines))
 
 
     for i in range(len(types)):
@@ -78,12 +78,12 @@ def readcol(file, types, splitchar = None): # types = a = one word,s = string,i 
             try:
                 lists[i] = array(lists[i], dtype=int32)
             except:
-                print "Couldn't make array!", lists[i], file
+                print("Couldn't make array!", lists[i], file)
         if types[i] == "f":
             try:
                 lists[i] = array(lists[i], dtype=float64)
             except:
-                print "Couldn't make array!", lists[i], file
+                print("Couldn't make array!", lists[i], file)
      
     return lists
 
@@ -123,8 +123,8 @@ def read_by_space(flnm, exampleline, formats, missingval = "99999"):
         lengths.append(len(exampleline) - begins[-1])
 
     if (len(lengths) != len(begins)) or (len(formats) != len(begins)):
-        print "Error Parsing!"
-        print exampleline
+        print("Error Parsing!")
+        print(exampleline)
         sys.exit(1)
 
     fl = open(flnm)
@@ -200,7 +200,7 @@ def file_to_dict(thefl):
         parsed = line.split(None)
         params[parsed[0]] = eval(' '.join(parsed[1:]))
 
-    print params
+    print(params)
     return params
 
 
@@ -246,7 +246,7 @@ def get_param(flnm, param_name, default = None):
             param_value = [eval(item) for item in param_value]
             
             return param_value
-    print "Couldn't get ", param, flnm, "returning ", default
+    print("Couldn't get ", param, flnm, "returning ", default)
     return default
 
 def read_param(flnm, param, default = None, ind = 1):
@@ -262,16 +262,16 @@ def read_param(flnm, param, default = None, ind = 1):
     for line in lines:
         parsed = line.split(None)
         if parsed[0] == param:
-            print "Reading " + param + " from " + flnm
+            print("Reading " + param + " from " + flnm)
 
             try:
                 return eval(parsed[ind])
             except:
                 return parsed[ind]
-    print 
-    print "Couldn't find ", param
-    print "Returning default ", default
-    print
+    print() 
+    print("Couldn't find ", param)
+    print("Returning default ", default)
+    print()
 
     return default
 
@@ -295,9 +295,9 @@ def get_param_nospaces(flnm, param_name, default = None): # This version reads e
                 param_value += parsed[ind]
                 ind += 1
                 
-            print "Returning ", param_name, param_value
+            print("Returning ", param_name, param_value)
             return eval(param_value)
-    print "Couldn't get ", param_name, " returning default ", default
+    print("Couldn't get ", param_name, " returning default ", default)
     return default
     
     
@@ -310,12 +310,12 @@ def get_list_comparison(list1, list2):
     try:
         one_but_not_two = one_but_not_two.tolist()
     except:
-        print "list1 is a list!"
+        print("list1 is a list!")
         
     try:
         two_but_not_one = two_but_not_one.tolist()
     except:
-        print "list2 is a list!"
+        print("list2 is a list!")
 
     
 
@@ -327,8 +327,8 @@ def get_list_comparison(list1, list2):
         while one_but_not_two.count(item) > 0:
             del one_but_not_two[one_but_not_two.index(item)]
 
-    print "two_but_not_one", two_but_not_one
-    print "one_but_not_two", one_but_not_two
+    print("two_but_not_one", two_but_not_one)
+    print("one_but_not_two", one_but_not_two)
 
     return [one_but_not_two, two_but_not_one]
 
