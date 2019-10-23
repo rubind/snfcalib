@@ -505,7 +505,7 @@ def read_data():
     settings = read_params("paramfile.txt", single_vals = ["uncertainty_floor", "SNIFS_in_counts", "uncertainty_on_fundamental",
                                                            "bad_list_file", "start_from_samples", "input_files", "blue_name", "red_name", "run_mcmc", "robust_gray",
                                                            "fix_XY", "minimum_SNR", "minimum_quadSNR", "cuts_to_apply", "airmass_key", "min_obs_per_night",
-                                                           "min_airmass_range", "max_centroid", "BD+17_bin_count"],
+                                                           "min_airmass_range", "max_centroid", "BD+17_bin_count", "fund_standard_prefix"],
                            list_vals = ["use_only_these_stars", "exclude_these_stars", "fund_standard_list", "fund_standard_suffix", "calibrate_these_targets"])
 
     if not settings.has_key("blue_name"):
@@ -517,6 +517,7 @@ def read_data():
         settings["bad_list_file"] = None
     if settings["calibrate_these_targets"] == [None]:
         settings["calibrate_these_targets"] = []
+
 
     settings["fund_standard_list"] = settings["fund_standard_list"] + settings["calibrate_these_targets"]
     assert len(unique(settings["fund_standard_list"])) == len(settings["fund_standard_list"])
@@ -558,11 +559,11 @@ def read_data():
         print "Reading ", fund_standard
         found_fund = 0
         for suff in settings["fund_standard_suffix"]:
-            if glob.glob("../standards/" + fund_standard + suff) != []:
+            if glob.glob(settings["fund_standard_prefix"] + "/" + fund_standard + suff) != []:
                 if suff.count("fits"):
-                    flux = read_file("../standards/" + fund_standard + suff, ["WAVELENGTH", "FLUX"], stan_data["lambs"], norm =1.e15) # Absolute calibration of a star
+                    flux = read_file(settings["fund_standard_prefix"] + "/" + fund_standard + suff, ["WAVELENGTH", "FLUX"], stan_data["lambs"], norm =1.e15) # Absolute calibration of a star
                 else:
-                    flux = read_file("../standards/" + fund_standard + suff, [0, 1], stan_data["lambs"], norm =1.e15) # Absolute calibration of a star
+                    flux = read_file(settings["fund_standard_prefix"] + "/" + fund_standard + suff, [0, 1], stan_data["lambs"], norm =1.e15) # Absolute calibration of a star
                 found_fund = 1
         assert found_fund, fund_standard
 

@@ -461,7 +461,7 @@ if opts.averagenotindex > 0:
 stan_data["atm_k_B13"] = B12_fn(stan_data["lambs"][ind])
 B12_fn = interp1d(B12_x, B12_y - B12_aero, kind = 'linear')
 stan_data["atm_k_B13_noaero"] = B12_fn(stan_data["lambs"][ind]) # 2013, not 2012
-
+stan_data["nonfund_stand_inds"] = array(stan_data["nonfund_stand_inds"], dtype=int32)
 
 if opts.stan == None:
     stanfl = "../stan_mono.txt"
@@ -481,6 +481,7 @@ if opts.dumpstandata == 1:
         pickle.dump(stan_data, open("stan_data_ind=%04i.pickle" % ind, 'wb'))
     else:
         print "Not dumping stan_data"
+
 
 fit = pystan.stan(file=stanfl, data=stan_data,
                   iter=opts.iter, chains=4, n_jobs = 8,# sample_file = getcwd() + "/calib_samples.dat",
