@@ -313,6 +313,12 @@ print("After masking ", sum(stan_data["good_observations"]))
 stan_data["ES_XC"] = []
 stan_data["ES_YC"] = []
 
+if opts.averagenotindex > 0:
+    print("Wavelength  %f" % mean(stan_data["lambs"][ind:ind+opts.averagenotindex]))
+else:
+    print("Wavelength  %f" % stan_data["lambs"][ind])
+
+
 for i in range(len(aux_info["ALTITUDE"])):
     if opts.averagenotindex > 0:
         print("Update this code!")
