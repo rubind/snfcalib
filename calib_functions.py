@@ -904,10 +904,18 @@ def get_ES_XCYC_of_lamb(stan_data, aux_info):
     return stan_data
 
 def get_dxdy_of_lamb(stan_data, aux_info):
-    (x1d, y1d, pltz) = pickle.load(open("../blue_dx.pickle", 'rb'))
+    try:
+        (x1d, y1d, pltz) = pickle.load(open("../blue_dx.pickle", 'rb'))
+    except:
+        (x1d, y1d, pltz) = pickle.load(open("../blue_dx.pickle", 'rb'), encoding = 'latin1')
+
     ifndxdy_blue = RectBivariateSpline(x1d, y1d, pltz, kx = 1, ky = 1)
 
-    (x1d, y1d, pltz) = pickle.load(open("../red_dy.pickle", 'rb'))
+    try:
+        (x1d, y1d, pltz) = pickle.load(open("../red_dy.pickle", 'rb'))
+    except:
+        (x1d, y1d, pltz) = pickle.load(open("../red_dy.pickle", 'rb'), encoding = 'latin1')
+
     ifndxdy_red = RectBivariateSpline(x1d, y1d, pltz, kx = 1, ky = 1)
 
 
