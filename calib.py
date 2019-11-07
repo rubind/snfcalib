@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 import time
 import calib_functions
 from os import getcwd
-import cPickle as pickle
+import pickle as pickle
 from DavidsNM import save_img
 from FileRead import readcol
 
@@ -232,7 +232,7 @@ def initfn():
 
     if the_file == None:
 
-        print "Estimating calibration..."
+        print("Estimating calibration...")
         
         J = stan_data["calib_coeff_matrix"]
         JtJinv = linalg.inv(dot(transpose(J), J))
@@ -250,11 +250,11 @@ def initfn():
             plt.savefig("init_calibs.pdf")
             plt.close()
         except:
-            print "Couldn't save figure!"
+            print("Couldn't save figure!")
             plt.close()
             
         calibs = array(calibs)
-        print "calibs.shape ", calibs.shape
+        print("calibs.shape ", calibs.shape)
         calibs[where(isnan(calibs) + isinf(calibs))] = 0.
 
         
@@ -268,7 +268,7 @@ def initfn():
             if stan_data["fund_stand_inds"].count(i) == 0:
                 init_standards.append(aux_info["initial_standards"][aux_info["standard_names"][i]])
         init_standards = array(init_standards)
-        print "init_standards.shape ", init_standards.shape
+        print("init_standards.shape ", init_standards.shape)
 
 
         init = {
@@ -290,14 +290,14 @@ def initfn():
         
         for i in range(len(init["est_standards_par"])):
             if any(isinf(init["est_standards_par"][i]) + isnan(init["est_standards_par"][i])):
-                print init["est_standards_par"].shape
-                print init["est_standards_par"][i].shape
+                print(init["est_standards_par"].shape)
+                print(init["est_standards_par"][i].shape)
                 
-                print init["est_standards_par"][i]
+                print(init["est_standards_par"][i])
                 inds = where(isinf(init["est_standards_par"][i]) + isnan(init["est_standards_par"][i]))
                 inds_good = where(1 - isinf(init["est_standards_par"][i]) - isnan(init["est_standards_par"][i]))
                 init["est_standards_par"][i][inds] = max(init["est_standards_par"][i][inds_good])
-                print init["est_standards_par"][i]
+                print(init["est_standards_par"][i])
 
 
         for key in init:
@@ -331,11 +331,11 @@ def initfn():
 
         for i in range(len(parsed)):
             subparsed = headings[i].split(".")
-            if init.has_key(subparsed[0]):
+            if subparsed[0] in init:
                 try:
                     init[subparsed[0]][tuple([int(item) - 1 for item in subparsed[1:]])] = float(parsed[i])
                 except:
-                    print "Failed to index ", headings[i], init[subparsed[0]].shape
+                    print("Failed to index ", headings[i], init[subparsed[0]].shape)
                     sys.exit(1)
     return init
             
@@ -401,13 +401,13 @@ for i in range(stan_data["n_standard"] - stan_data["n_fundstandard"]):
     nonfund_stand_inds.append(i+j)
     
 stan_data["nonfund_stand_inds"] = nonfund_stand_inds
-print 'stan_data["nonfund_stand_inds"], stan_data["fund_stand_inds"]', stan_data["nonfund_stand_inds"], stan_data["fund_stand_inds"]
+print('stan_data["nonfund_stand_inds"], stan_data["fund_stand_inds"]', stan_data["nonfund_stand_inds"], stan_data["fund_stand_inds"])
 
 
 
 
 if settings["SNIFS_in_counts"] == 0: 
-    print "Not using exposure times!"
+    print("Not using exposure times!")
     stan_data["obs_fluxes"] = array(stan_data["obs_fluxes"])*1e15
     stan_data["obs_errs"] = array(stan_data["obs_errs"])*1e15
     stan_data["obs_exptime"] = ones(len(aux_info["EFFTIME"]), dtype=float64)
@@ -448,19 +448,19 @@ while 1 - all(isclose(last_est_standards, init["est_standards_par"])):
     stan_data["est_calibs_gray"] = zeros(stan_data["n_night"], dtype=float64)
 
 
-    print "Running full fit..."
+    print("Running full fit...")
     fit = m.optimizing(data=stan_data,
                        #sample_file = getcwd() + "/calib_samples.dat",
                        init = init, verbose = True, iter = 1000, algorithm = "LBFGS")
     for key in fit:
-        print "key ", key
+        print("key ", key)
 
 
     save_img(fit["the_model"], "the_model_%03iA.fits" % iter_count)
-    print "part 1 lp", fit["loglike"], log10(abs(fit["loglike"])), fit["loglike"] - last_loglike, time.asctime()
+    print("part 1 lp", fit["loglike"], log10(abs(fit["loglike"])), fit["loglike"] - last_loglike, time.asctime())
     last_loglike = fit["loglike"]
 
-    print "loglike", loglike(stan_data, fit)
+    print("loglike", loglike(stan_data, fit))
 
 
     init = deepcopy(fit)
@@ -476,39 +476,39 @@ while 1 - all(isclose(last_est_standards, init["est_standards_par"])):
     init["est_calibs_gray"] = zeros(stan_data["n_night"], dtype=float64)
 
 
-    print "Running gray fit..."
+    print("Running gray fit...")
     fit = m.optimizing(data=stan_data,
                        #sample_file = getcwd() + "/calib_samples.dat",             
                        init = init, verbose = True, iter = 200, algorithm = "LBFGS")
     save_img(fit["the_model"], "the_model_%03iB.fits" % iter_count)
     save_img((stan_data["obs_fluxes"] - fit["the_model"])/stan_data["obs_errs"], "pulls_%03iB.fits" % iter_count)
 
-    print "part 2 lp", fit["loglike"], log10(abs(fit["loglike"])), fit["loglike"] - last_loglike, time.asctime()
+    print("part 2 lp", fit["loglike"], log10(abs(fit["loglike"])), fit["loglike"] - last_loglike, time.asctime())
     last_loglike = fit["loglike"]
 
 
     fit["sec_order_frac"] = deepcopy(stan_data["sec_order_frac"])
 
-    print "loglike", loglike(stan_data, fit)
+    print("loglike", loglike(stan_data, fit))
 
     for i in range(stan_data["n_night"]):
-        print "Night", i, "rescaling by", 10**(-0.4*fit["est_calibs_gray"][i]), fit["est_calibs_gray"][i]
+        print("Night", i, "rescaling by", 10**(-0.4*fit["est_calibs_gray"][i]), fit["est_calibs_gray"][i])
         stan_data["est_calibs"][i] = stan_data["est_calibs"][i]*10**(-0.4*fit["est_calibs_gray"][i])
         assert len(stan_data["est_calibs"][i]) == stan_data["n_calibcoeff"]
     fit["est_calibs"] = deepcopy(stan_data["est_calibs"])
     fit["est_calibs_gray"] = zeros(stan_data["n_night"], dtype=float64)
 
-    print "loglike", loglike(stan_data, fit)
+    print("loglike", loglike(stan_data, fit))
 
 
     for i in range(stan_data["n_standard"] - stan_data["n_fundstandard"]):
-        print "Standard ", i, 10**(-0.4*fit["est_standards_par_gray"][i]), fit["est_standards_par_gray"][i]
+        print("Standard ", i, 10**(-0.4*fit["est_standards_par_gray"][i]), fit["est_standards_par_gray"][i])
         stan_data["est_standards_par"][i] = stan_data["est_standards_par"][i]*10**(-0.4*fit["est_standards_par_gray"][i])
         assert len(stan_data["est_standards_par"][i]) == stan_data["n_lamb"]
     fit["est_standards_par"] = deepcopy(stan_data["est_standards_par"])
     fit["est_standards_par_gray"] = zeros(stan_data["n_standard"] - stan_data["n_fundstandard"], dtype=float64)
 
-    print "loglike", loglike(stan_data, fit)
+    print("loglike", loglike(stan_data, fit))
 
 
     init = deepcopy(fit)
@@ -518,4 +518,4 @@ while 1 - all(isclose(last_est_standards, init["est_standards_par"])):
     iter_count += 1
     gray_lim *= 1.5
 
-print "Done!"
+print("Done!")
