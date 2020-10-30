@@ -1,0 +1,32 @@
+import tqdm
+import glob
+from astropy.io import fits
+import numpy as np
+
+all_RA_Dec_obj = []
+
+for fl in tqdm.tqdm(glob.glob("filtered_extractions/Gregs_set/03-03/*/*/*")):
+    
+    f = fits.open(fl)
+
+    SNR = f[0].data/np.sqrt(f[1].data)
+
+    if all(SNR > 10):
+        RA = f[0].header["RA"]
+        Dec = f[0].header["DEC"]
+        obj = f[0].header["OBJECT"]
+        
+        found = 0
+        for i in range(len(all_RA_Dec_obj)):
+            if all_RA_Dec_obj[i][2] == obj:
+                if Dec[:4] == all_RA_Dec_obj[i][1][:4]:
+                    found = 1
+        if found == 0:
+            all_RA_Dec_obj.append([RA, Dec, obj])
+
+    f.close()
+
+f = open("all_RA_Dec_obj.txt", 'w')
+for item in all_RA_Dec_obj:
+    f.write("\t".join(item) + '\n')
+f.close()
