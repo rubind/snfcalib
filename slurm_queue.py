@@ -13,7 +13,7 @@ suffixes = sys.argv[1]
 if len(sys.argv) == 2:
     all_waves = range(0, 2351)
 else:
-    all_waves = [int(item) for item in sys.argv[2:]]
+    all_waves = list(set([int(item) for item in sys.argv[2:]]))
 
 print("all_waves", all_waves)
 
