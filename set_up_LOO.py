@@ -6,13 +6,17 @@ def do_it(cmd):
     print(subprocess.getoutput(cmd))
 
 
-standards = glob.glob("filt_iter=3_more_CALSPEC_9-19_not_blinded_fundoffset_average40/stand*t/*txt")
-standards = [item.split("/")[-1].split(".txt")[0] for item in standards]
+#standards = glob.glob("filt_iter=3_more_CALSPEC_9-19_not_blinded_fundoffset_average40/stand*t/*txt")
+#standards = [item.split("/")[-1].split(".txt")[0] for item in standards]
+
+
+
+standards = subprocess.getoutput("grep fund_standard_list " + orig_dir + "/paramfile.txt").split(None)[1:]
 
 print(standards, len(standards))
 
 
-f = open("filt_iter=3_more_CALSPEC_9-19_not_blinded_fundoffset_average40/paramfile.txt", 'r')
+f = open(orig_dir + "/paramfile.txt", 'r')
 orig_lines = f.read().split('\n')
 f.close()
 
@@ -43,9 +47,9 @@ for standard in standards:
     f.write('\n'.join(lines))
     f.close()
 
-    for fl in ["bad_fits_files.txt", "cuts_to_apply.txt", "calib02.sh"]:
+    for fl in ["bad_fits_files.txt", "cuts_to_apply.txt"]:
         do_it("cp filt_iter=3_more_CALSPEC_9-19_not_blinded_fundoffset_average40/" + fl + " " + wd)
     f_all.write("cd " + pwd + "/" + wd + '\n')
-    f_all.write("python ../calib.py paramfile.txt > log.txt \n")
+    f_all.write("python ../calib.py paramfile.txt > log_read.txt \n")
 f_all.close()
 

@@ -14,6 +14,13 @@ python ../find_best.py
 python convert_to_standards.py  filt_iter=3_more_CALSPEC_10-20_not_blinded_fundoffset_NERSC | tail &
 
 
+import glob
+import subprocess
+for dr in glob.glob("LOO_*NERSC"):
+     subprocess.getoutput("cd " + dr + "\npython ../find_bad.py 1\npython ../slurm_queue.py AB 1 40")
+
+
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 

@@ -1,5 +1,5 @@
 from numpy import *
-import commands
+import subprocess
 import time
 import sys
 import glob
@@ -8,13 +8,13 @@ import glob
 def find_available():
 
     while 1:
-        running = commands.getoutput("qstat | grep compute")#.split('\n')
+        running = subprocess.getoutput("qstat | grep compute")#.split('\n')
         #running = [item.split(None) for item in running]
         
-        print running
+        print(running)
         
-        if commands.getoutput("qstat").count("qw") > 0:
-            print "Jobs queued!"
+        if subprocess.getoutput("qstat").count("qw") > 0:
+            print("Jobs queued!")
             time.sleep(1 + random.randint(0,3))
         else:
             fraction_full = {} # With one more added
@@ -25,17 +25,17 @@ def find_available():
 
             for key in nodes:
                 if fraction_full[key] == min_fraction_full and (fraction_full[key] <= 1.):
-                    print "Returning ", key
+                    print("Returning ", key)
                     return key
                 
-            print "No nodes free!"
+            print("No nodes free!")
             time.sleep(10 + random.randint(0, 2))
 
 
 
 
 def run_all_remaining():
-    possible_inds_to_run = range(0, 2351, int(sys.argv[1]))
+    possible_inds_to_run = list(range(0, 2351, int(sys.argv[1])))
     random.shuffle(possible_inds_to_run)
     
     
@@ -48,12 +48,12 @@ def run_all_remaining():
 
     assert len(ilist) == len(possible_inds_to_run)
 
-    print "ilist ", ilist
+    print("ilist ", ilist)
 
     anything_to_do = 0
     for i in ilist:
         if glob.glob("log_%04i*.txt" % i) == []:
-            print "Didn't find ", i
+            print("Didn't find ", i)
             anything_to_do = 1
 
             for suffix in ["_A", "_B", "_C", "_D", "_E", "_F", "_G", "_H", "_I", "_J"][:clip(rounds_done*2 - 1, 1, 10)]:
@@ -61,39 +61,39 @@ def run_all_remaining():
         
 
                 f = open("calib" + identstr + ".sh", 'w')
-                f.write("""cd """ + commands.getoutput("pwd") + """
+                f.write("""cd """ + subprocess.getoutput("pwd") + """
 source activate py3
 python ../calib_mono.py --ind %i %s --suff %s --iter %i > %s
 """ % (i, " ".join(sys.argv[2:]), suffix, n_iter, logfl))
                 f.close()
                 
                 node = find_available()
-                print commands.getoutput("qsub -l h=" + node + " calib" + identstr + ".sh")
+                print(subprocess.getoutput("qsub -l h=" + node + " calib" + identstr + ".sh"))
                 #print commands.getoutput("qsub -l mem=7000 calib.sh")                                                                                                   
                 #print commands.getoutput("qsub -l num_proc=4 calib.sh")
                 #print commands.getoutput("qsub -l mem=7000 calib.sh")
                 time.sleep(5)
         else:
-            print "Found ", i
+            print("Found ", i)
     
     return anything_to_do
 
 
 def check_bad():
     for fl in glob.glob("log_[0-9][0-9][0-9][0-9]*.txt"):
-        print fl + ":"
-        lines = commands.getoutput("grep est_standards_par " + fl + " | grep '\['").split('\n')
+        print(fl + ":")
+        lines = subprocess.getoutput("grep est_standards_par " + fl + " | grep '\['").split('\n')
     
         if len(lines) > 1:
             lines = array([float(item.split(None)[-1]) for item in lines])
     
             if any(lines > 1.05) or all(isnan(lines)):
-                print "Bad! ", "*"*42, fl
-                associated_pickle = commands.getoutput("grep fit_params_pfl_name " + fl).split(None)[1]
-                commands.getoutput("rm " + fl)
-                print "associated_pickle", associated_pickle
+                print("Bad! ", "*"*42, fl)
+                associated_pickle = subprocess.getoutput("grep fit_params_pfl_name " + fl).split(None)[1]
+                subprocess.getoutput("rm " + fl)
+                print("associated_pickle", associated_pickle)
 
-                commands.getoutput("rm " + associated_pickle)
+                subprocess.getoutput("rm " + associated_pickle)
 
 
 rounds_done = 0
@@ -101,17 +101,17 @@ anything_to_do = 1
 identstr = "%02i" % random.randint(100)
 n_iter = 2000
 scale_jobs = float(sys.argv[1])
-print "sys.argv", sys.argv
+print("sys.argv", sys.argv)
 del sys.argv[1]
-print "sys.argv", sys.argv
+print("sys.argv", sys.argv)
 
 
-nodes = {#"compute-0-0": int(around(2*scale_jobs)),
-         #"compute-0-1": int(around(2*scale_jobs)),
-         #"compute-0-2": int(around(2*scale_jobs)),
-         "compute-2-1": int(around(8*scale_jobs)),
-         "compute-2-2": int(around(4*scale_jobs))
-         }
+nodes = {"compute-0-0": int(around(2*scale_jobs)),
+    "compute-0-1": int(around(2*scale_jobs)),
+    #"compute-0-2": int(around(2*scale_jobs)),
+    #"compute-2-1": int(around(8*scale_jobs)),
+    "compute-2-2": int(around(4*scale_jobs))
+    }
 
 
 #print commands.getoutput("rm -fv log_[0-9][0-9][0-9][0-9]_?.txt") Commenting out, as sometimes want to resume, not start from scratch
@@ -121,23 +121,23 @@ nodes = {#"compute-0-0": int(around(2*scale_jobs)),
 while anything_to_do:
     anything_to_do = run_all_remaining()
 
-    while commands.getoutput("qstat | grep rubind | grep calib" + identstr) != "":
-        print "Waiting for jobs to finish..."
+    while subprocess.getoutput("qstat | grep rubind | grep calib" + identstr) != "":
+        print("Waiting for jobs to finish...")
         time.sleep(60)
     check_bad()
     rounds_done += 1
     n_iter += 250
 
 
-print "Done with sampling!"
+print("Done with sampling!")
 
 f = open("plot.sh", 'w')
 
-f.write("""cd """ + commands.getoutput("pwd") + """
+f.write("""cd """ + subprocess.getoutput("pwd") + """
 ~/anaconda2/bin/python ../plot_mono_resid.py 1 %i > log_resid.txt""" % int(sys.argv[1]))
 f.close()
 
-print "Don't forget to clean up any duplicate runs!"
-print "qsub -l h=compute-2-1 plot.sh"
+print("Don't forget to clean up any duplicate runs!")
+print("qsub -l h=compute-2-1 plot.sh")
 
-commands.getoutput('echo "Done sampling ' + commands.getoutput("pwd") + '" | mailx -s "Done" davidrubinlbl@gmail.com')
+subprocess.getoutput('echo "Done sampling ' + subprocess.getoutput("pwd") + '" | mailx -s "Done" davidrubinlbl@gmail.com')
