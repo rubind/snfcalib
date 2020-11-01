@@ -2,12 +2,12 @@ from FileRead import readcol, writecol
 from numpy import *
 import glob
 import sys
-import commands
+import subprocess
 import tqdm
 from astropy.io import fits
 
 for basepath in sys.argv[1:]:
-    print "Reading individual logs!"
+    print("Reading individual logs!")
     
     val = array([], dtype=float64)
     err = array([], dtype=float64)
@@ -27,18 +27,18 @@ for basepath in sys.argv[1:]:
     standards = {}
     
     for s in unique(st):
-        print s
+        print(s)
         standards[s] = []
 
     for i in range(len(val)):
-        print i
+        print(i)
     
-    commands.getoutput("rm -fr " + basepath + "/standards_txt")
-    commands.getoutput("mkdir " + basepath + "/standards_txt")
-    commands.getoutput("rm -fr " + basepath + "/standards_fits")
-    commands.getoutput("mkdir " + basepath + "/standards_fits")
+    subprocess.getoutput("rm -fr " + basepath + "/standards_txt")
+    subprocess.getoutput("mkdir " + basepath + "/standards_txt")
+    subprocess.getoutput("rm -fr " + basepath + "/standards_fits")
+    subprocess.getoutput("mkdir " + basepath + "/standards_fits")
 
-    calibrate_these_targets = commands.getoutput("grep calibrate_these_targets " + basepath + "/paramfile.txt").split(None)
+    calibrate_these_targets = subprocess.getoutput("grep calibrate_these_targets " + basepath + "/paramfile.txt").split(None)
 
 
     for key in tqdm.tqdm(standards):
