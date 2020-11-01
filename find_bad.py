@@ -1,12 +1,13 @@
 import glob
 import subprocess
 import numpy as np
+import tqdm
 import sys
 
 def check_bad(find_incomplete = 0):
     bad_inds = []
 
-    for fl in glob.glob("log_[0-9][0-9][0-9][0-9]*.txt"):
+    for fl in tqdm.tqdm(glob.glob("log_[0-9][0-9][0-9][0-9]*.txt")):
         print(fl + ":")
         lines = subprocess.getoutput("grep est_standards_par " + fl + " | grep '\['").split('\n')
     

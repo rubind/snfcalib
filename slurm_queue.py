@@ -1,5 +1,8 @@
 #import subprocess
-import commands
+try:
+    from commands import getoutput
+except:
+    from subprocess import getoutput
 import time
 import sys
 import glob
@@ -7,7 +10,7 @@ import random
 
 
 
-pwd = commands.getoutput("pwd")
+pwd = getoutput("pwd")
 
 suffixes = sys.argv[1]
 fitfundoffsets = sys.argv[2]
@@ -16,7 +19,7 @@ averagenotindex = int(sys.argv[3])
 
 
 if len(sys.argv) == 4:
-    all_waves = range(0, 2351)
+    all_waves = list(range(0, 2351))
     if averagenotindex > 0:
         all_waves = all_waves[::averagenotindex]
 
@@ -53,6 +56,6 @@ python ../calib_mono.py --ind %i --uncmod 2 --fitflat 1 --fitnight 0 --fitseeing
             f.close()
         
         
-            print((commands.getoutput("sbatch " + this_file)))
+            print((getoutput("sbatch " + this_file)))
             time.sleep(0.25)
 
