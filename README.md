@@ -65,6 +65,7 @@ diff hd93521_stis_006_air.ascii  HD93521.ascii
 In filtered_extractions:
 
 03-03/ # Used in sort_from_photometric_nights.py but checks against Pnights.txt. So maybe this is all nights? 34746 files, so probably phot+non-phot. All 038_100 files
+sorted/ # Made by sort_from_photometric_nights.py
 
 040-100/
 
@@ -72,7 +73,6 @@ Gregs_cal_set_including_nonphoto/
 
 Gregs_cal_set_only_nonphoto_notflagged/
 
-sorted/
 
 039-100/
 
