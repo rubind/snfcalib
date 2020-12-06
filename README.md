@@ -72,6 +72,9 @@ sorted/ # Made by sort_from_photometric_nights.py
 
 Gregs_cal_set_including_nonphoto/
 
+Gregs_cal_set_only_nonphoto/ # Made by make_Gregs_set_only_nonphoto.py from Gregs_cal_set_including_nonphoto and Gregs_cal_set
+
+
 Gregs_cal_set_only_nonphoto_notflagged/
 
 
@@ -79,7 +82,6 @@ Gregs_cal_set_only_nonphoto_notflagged/
 
 Gregs_cal_set/
 
-Gregs_cal_set_only_nonphoto/
 
 Gregs_set/
 
