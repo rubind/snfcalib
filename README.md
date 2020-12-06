@@ -31,17 +31,54 @@ plot_relative_standards_txt.py
 
 
 diff gd71_stiswfcnic_002_air.ascii  GD71.ascii
+
 diff g191b2b_stiswfcnic_002_air.ascii  G191B2B.ascii
+
 diff gd153_stiswfcnic_002_air.ascii  GD153.ascii
+
 diff feige34_stis_006_air.ascii  Feige34.ascii
+
 diff feige110_stisnic_008_air.ascii  Feige110.ascii
+
 diff bd_75d325_stis_005_air.ascii  BD+75325.ascii
+
 diff gj7541a_stis_004_air.ascii  EG131.ascii
+
 diff p177d_stisnic_008_air.ascii  P177D.ascii
+
 diff p330e_stiswfcnic_002_air.ascii  P330E.ascii
+
 diff lds749b_stisnic_007_air.ascii  LDS749B.ascii
+
 diff hd031128_stis_005_air.ascii  HD031128.ascii
+
 diff hd074000_stis_005_air.ascii  HD074000.ascii
+
 diff hz4_stis_007_air.ascii  HZ4.ascii
+
 diff hz44_stis_006_air.ascii  HZ44.ascii
+
 diff hd93521_stis_006_air.ascii  HD93521.ascii
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+In filtered_extractions:
+
+03-03/
+
+040-100/
+
+Gregs_cal_set_including_nonphoto/
+
+Gregs_cal_set_only_nonphoto_notflagged/
+
+sorted/
+
+039-100/
+
+Gregs_cal_set/
+
+Gregs_cal_set_only_nonphoto/
+
+Gregs_set/
+
