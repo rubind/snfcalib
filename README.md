@@ -85,3 +85,7 @@ Gregs_cal_set/
 
 Gregs_set/
 
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+atmosphere_fit_lbl.py # Makes atmosphere model
