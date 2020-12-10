@@ -88,4 +88,6 @@ Gregs_set/
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+compute_basis.py calls LBLRTM through TellFit. Installs from Git (not pip) under Python2, with something recent about changes for Python3 compatibility. On David's laptop, has to run with sudo. Locks are in ~/.TelFit.
+
 atmosphere_fit_lbl.py # Makes atmosphere model
