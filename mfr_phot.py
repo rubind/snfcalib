@@ -1,0 +1,166 @@
+from DavidsNM import miniLM_new, miniNM_new, save_img
+import numpy as np
+from astropy.io import fits
+import astropy.wcs
+import lacosmic
+import pickle
+import sys
+import subprocess
+
+def NMAD(vals):
+    return 1.4826*np.median(np.abs(vals - np.median(vals)))
+
+def modelfn(P, alldata):
+    xs = alldata[0][0]
+    ys = alldata[0][1]
+    r2s = (xs - P[1])**2. / P[3]**2. + (ys - P[2])**2. / P[4]**2.
+
+    beta = 2.7
+    PSF = (beta - 1.)/(np.pi * P[3] * P[4])  *  (1. + r2s)**(-beta)
+
+    return P[0]*PSF
+
+
+def pullfn(P, alldata):
+    model = modelfn(P, alldata)
+    pulls = (alldata[0][2] - model)/alldata[0][3]
+    return pulls.flatten()
+
+def chi2fn(P, alldata):
+    if P[3] < 1:
+        return 1e100
+    if P[4] < 1:
+        return 1e100
+
+    if P[0] < 0:
+        return 1e100
+
+    pulls = pullfn(P, alldata)
+    return np.dot(pulls, pulls)
+
+
+fitsfl = sys.argv[1]
+night = fitsfl.split("/")[-1][:6]
+pfl_name = fitsfl.split("/")[-1].replace(".fits", ".pickle")
+starfl_name = fitsfl.split("/")[-1].replace(".fits", "_stars.fits")
+
+assert fitsfl != pfl_name
+
+f = fits.open(fitsfl)
+sky_nmad = NMAD(f[0].data*1.)
+dat, CRmask = lacosmic.lacosmic(f[0].data, contrast = 1.0, cr_threshold = 10, neighbor_threshold = 2, effective_gain = 1.0, readnoise = sky_nmad)
+
+#wcs = astropy.wcs.WCS(f[0].header)
+airmass = f[0].header["AIRMASS"]
+exptime = f[0].header["EXPTIME"]
+obj = f[0].header["OBJECT"]
+jd = f[0].header["JD"]
+f.close()
+
+print("CRmask ", CRmask.sum())
+
+xs, ys = np.meshgrid(np.arange(len(dat[0]), dtype=np.float64) + 1., np.arange(len(dat), dtype=np.float64) + 1.)
+
+uncs = np.sqrt(np.abs(dat) + sky_nmad**2.)
+
+print("sky_nmad", sky_nmad)
+inds = np.where(dat > sky_nmad*8.)
+
+#f = open("ds9.reg", 'w')
+#f.write("""# Region file format: DS9 version 4.1
+#global color=green dashlist=8 3 width=1 font="helvetica 10 normal roman" select=1 highlite=1 dash=0 fixed=0 edit=1 move=1 delete=1 include=1 source=1
+#image
+#""")
+
+#all_mods = []
+
+all_data = dict(xs = [], ys = [], fluxes = [], dfluxes = [], images = [], airmasses = [], nights = [], objects = [], exptimes = [], JDs = [])
+
+all_cutouts = []
+
+for i, j in zip(inds[0], inds[1]):
+    if i > 15 and i < len(dat) - 15 and j > 15 and j < len(dat[0]) - 15:
+        subdat = dat[i-15:i+16, j-15:j+16]
+
+        if (subdat == 0).sum() < 150:
+            if dat[i,j] == subdat.max():
+                if dat[i,j] < 60000:
+                    subCR = CRmask[i-3:i+4, j-3:j+4]
+                    if (subCR == 1).sum() == 0:
+                        print(i,j)
+                        #f.write("circle(%i,%i,10)\n" % (j+1, i+1))
+                        
+                        subx = xs[i-15:i+16, j-15:j+16]
+                        suby = ys[i-15:i+16, j-15:j+16]
+                        subuncs = uncs[i-15:i+16, j-15:j+16]
+                        
+                        print(subdat.shape)
+                        print(subx.shape)
+                        print(suby.shape)
+                        print(subuncs.shape)
+                        
+                        
+                        #try:
+                        #P, F, Cmat = miniLM_new(ministart = [subdat.max()*25., j+1, i+1, 5.], miniscale = [1000., 1., 1., 1.], residfn = pullfn, passdata = [subx, suby, subdat, subuncs], verbose = True)
+
+                        try:
+                            P, F, Cmat = miniNM_new(ministart = [subdat.max()*25., j+1, i+1, 5., 5.],
+                                                    miniscale = [100., 1., 1., 1., 1.], chi2fn = chi2fn, passdata = [subx, suby, subdat, subuncs])
+                            good_fit = 1
+                        except:
+                            good_fit = 0
+
+                        if good_fit:
+                            if P[0]/np.sqrt(Cmat[0,0]) > 10:
+                                #ra, dec = wcs.all_pix2world(P[1], P[2], 1)
+
+                                star_count = len(all_data["xs"])
+
+
+
+                                all_data["xs"].append(P[1])
+                                all_data["ys"].append(P[2])
+                                all_data["fluxes"].append(P[0])
+                                all_data["dfluxes"].append(np.sqrt(Cmat[0,0]))
+                                #all_data["RAs"].append(ra)
+                                #all_data["Decs"].append(dec)
+                                all_data["images"].append(fitsfl)
+                                all_data["airmasses"].append(airmass)
+                                all_data["nights"].append(night)
+                                all_data["objects"].append(obj)
+                                all_data["exptimes"].append(exptime)
+                                all_data["JDs"].append(jd)
+                                
+
+                                
+
+                                tmp_mod = modelfn(P, [[subx, suby, subdat, subuncs]])
+                                tmp_resid = subdat - tmp_mod
+
+                                all_cutouts.append(np.concatenate((subdat, tmp_mod, tmp_resid)))
+
+                        #tmp_pulls = tmp_resid/subuncs
+                        
+
+                        #if (np.abs(tmp_pulls) > 5).sum() > 9:
+                        #    tmp_resid *= 0
+
+                        #all_mods.append(np.concatenate((subdat, tmp_mod, tmp_resid, tmp_resid/subuncs)))
+                            
+                        #except:
+                        #    print("Appending 0")
+                        #    all_mods.append(np.concatenate((subdat, 0*subdat, 0*subdat)))
+
+#f.close()
+
+subdats_length = int(np.ceil(np.sqrt(len(all_cutouts))))
+all_cutouts_merged = np.zeros([subdats_length*31*3, subdats_length*31], dtype=np.float64)
+
+for i in range(len(all_cutouts)):
+    all_cutouts_merged[(i % subdats_length)*31*3: (i % subdats_length)*31*3 + 93,
+                       int(np.floor(i/subdats_length))*31:(int(np.floor(i/subdats_length)) + 1)*31] = all_cutouts[i]
+
+wd = "/".join(night.split("_")) + "/"
+subprocess.getoutput("mkdir -p " + wd)
+save_img(all_cutouts_merged, wd + starfl_name)
+pickle.dump(all_data, open(wd + pfl_name, 'wb'))
