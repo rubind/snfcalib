@@ -6,6 +6,7 @@ import lacosmic
 import pickle
 import sys
 import subprocess
+import sep
 
 def NMAD(vals):
     return 1.4826*np.median(np.abs(vals - np.median(vals)))
@@ -17,8 +18,11 @@ def modelfn(P, alldata):
 
     beta = 2.7
     PSF = (beta - 1.)/(np.pi * P[3] * P[4])  *  (1. + r2s)**(-beta)
-
-    return P[0]*PSF
+    model = P[0]*PSF
+    
+    sky_mod = ((alldata[0][2] - model)/(alldata[0][3]**2.)).sum() / (1/alldata[0][3]**2.).sum()
+    
+    return model + sky_mod
 
 
 def pullfn(P, alldata):
@@ -47,8 +51,16 @@ starfl_name = fitsfl.split("/")[-1].replace(".fits", "_stars.fits")
 assert fitsfl != pfl_name
 
 f = fits.open(fitsfl)
-sky_nmad = NMAD(f[0].data*1.)
-dat, CRmask = lacosmic.lacosmic(f[0].data, contrast = 1.0, cr_threshold = 10, neighbor_threshold = 2, effective_gain = 1.0, readnoise = sky_nmad)
+dat = f[0].data*1.
+
+for i in range(len(dat[0])):
+    dat[:,i] -= np.median(dat[:,i])
+
+dat -= sep.Background(dat, fw = 2, fh = 2, bw=64, bh=64)
+#save_img(dat, "dat.fits")
+
+sky_nmad = NMAD(dat)
+dat, CRmask = lacosmic.lacosmic(dat, contrast = 1.0, cr_threshold = 10, neighbor_threshold = 2, effective_gain = 1.0, readnoise = sky_nmad)
 
 #wcs = astropy.wcs.WCS(f[0].header)
 airmass = f[0].header["AIRMASS"]
@@ -105,7 +117,10 @@ for i, j in zip(inds[0], inds[1]):
 
                         try:
                             P, F, Cmat = miniNM_new(ministart = [subdat.max()*25., j+1, i+1, 5., 5.],
-                                                    miniscale = [100., 1., 1., 1., 1.], chi2fn = chi2fn, passdata = [subx, suby, subdat, subuncs])
+                                                    miniscale = [100., 0., 0., 0., 0.], chi2fn = chi2fn, passdata = [subx, suby, subdat, subuncs])
+
+                            P, F, Cmat = miniNM_new(ministart = P,
+                                                    miniscale = [P[0]/10., 1., 1., 1., 1.], chi2fn = chi2fn, passdata = [subx, suby, subdat, subuncs])
                             Cmat[0,0]
                             good_fit = 1
                         except:
