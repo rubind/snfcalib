@@ -106,12 +106,13 @@ for i, j in zip(inds[0], inds[1]):
                         try:
                             P, F, Cmat = miniNM_new(ministart = [subdat.max()*25., j+1, i+1, 5., 5.],
                                                     miniscale = [100., 1., 1., 1., 1.], chi2fn = chi2fn, passdata = [subx, suby, subdat, subuncs])
+                            Cmat[0,0]
                             good_fit = 1
                         except:
                             good_fit = 0
 
                         if good_fit:
-                            if P[0]/np.sqrt(Cmat[0,0]) > 10:
+                            if P[0]/np.sqrt(Cmat[0,0]) > 10 and P[3] > 1.2 and P[4] > 1.2:
                                 #ra, dec = wcs.all_pix2world(P[1], P[2], 1)
 
                                 star_count = len(all_data["xs"])
@@ -160,7 +161,7 @@ for i in range(len(all_cutouts)):
     all_cutouts_merged[(i % subdats_length)*31*3: (i % subdats_length)*31*3 + 93,
                        int(np.floor(i/subdats_length))*31:(int(np.floor(i/subdats_length)) + 1)*31] = all_cutouts[i]
 
-wd = "/".join(night.split("_")) + "/"
+wd = "MFR_phot/" + "/".join(night.split("_")) + "/"
 subprocess.getoutput("mkdir -p " + wd)
 save_img(all_cutouts_merged, wd + starfl_name)
 pickle.dump(all_data, open(wd + pfl_name, 'wb'))

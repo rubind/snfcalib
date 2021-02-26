@@ -11,7 +11,7 @@ fl_key = sys.argv[1]
 phot_key = sys.argv[2]
 
 
-all_data = dict(xs = [], ys = [], fls = [], airmasses = [], objs = [], star_inds = [], zp_inds = [], fluxes = [], dfluxes = []) # zp_inds is every night if photometric, every image if non-photometric
+all_data = dict(xs = [], ys = [], fls = [], airmasses = [], objs = [], star_inds = [], zp_inds = [], fluxes = [], dfluxes = [], photos = [], nights = []) # zp_inds is every night if photometric, every image if non-photometric
 
 cur_zp = 0
 
@@ -68,6 +68,8 @@ for nt in tqdm.tqdm(np.sort(glob.glob("/home/scpdata08/snfactory/snf-0300/sps/sn
                 all_data["airmasses"].append(airmass)
                 all_data["objs"].append(OBJECT)
                 all_data["zp_inds"].append(cur_zp)
+                all_data["photos"].append(photo)
+                all_data["nights"].append(nt_space)
                 
         if photo == 0:
             cur_zp += 1

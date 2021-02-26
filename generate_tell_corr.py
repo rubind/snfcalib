@@ -12,9 +12,14 @@ import tqdm
 import subprocess
 
 def modelfn(P, passdata):
-    [all_obs, all_dobs, all_airmasses, nonh2o, nonh2o_p, h2os, h2os_p] = passdata[0]
-    
-    coeffs = np.reshape(P[2:], [len(all_obs), n_coeff])
+    [all_obs, all_dobs, all_airmasses, lambs] = passdata[0]
+    nonh2o = nonh2o_ifn(lambs*(1. + P[2]*0.0001))
+    nonh2o_p = nonh2o_ifn_p(lambs*(1. + P[2]*0.0001))
+    h2os = h2os_ifn(lambs*(1. + P[2]*0.0001))
+    h2os_p = h2os_ifn_p(lambs*(1. + P[2]*0.0001))
+                        
+
+    coeffs = np.reshape(P[3:], [len(all_obs), n_coeff])
 
     all_model = []
     for i in range(len(all_obs)):
@@ -32,7 +37,7 @@ def pullfn(P, passdata):
     [all_obs, all_dobs] = passdata[0][:2]
 
     resid = (all_obs - all_model)/all_dobs
-    return resid.flatten()
+    return np.concatenate((resid.flatten(), [P[2]]))
 
 
 def read_atm():
@@ -58,24 +63,26 @@ def read_atm():
     ifn = interp1d(x = vacuum_to_air[:,0], y = vacuum_to_air[:,1], kind = 'linear')
     """
 
-    [atm_lamb, atm_mag, atm_pow] = readcol("atmosphere/nonh2o.txt", 'fff')
+    [atm_lamb, atm_mag, atm_pow] = readcol("atmosphere/nonh2o_11.5.txt", 'fff')
     #atm_lamb = ifn(atm_lamb)
-    nonh2o_ifn = interp1d(atm_lamb, atm_mag, kind = 'linear')
-    nonh2o_ifn_p = interp1d(atm_lamb, atm_pow, kind = 'linear')
+    nonh2o_ifn = interp1d(atm_lamb, atm_mag, kind = 'quadratic')
+    nonh2o_ifn_p = interp1d(atm_lamb, atm_pow, kind = 'quadratic')
 
-    [atm_lamb, atm_mag, atm_pow] = readcol("atmosphere/h2os.txt", 'fff')
+    [atm_lamb, atm_mag, atm_pow] = readcol("atmosphere/h2os_11.5.txt", 'fff')
     #atm_lamb = ifn(atm_lamb)
-    h2os_ifn = interp1d(atm_lamb, atm_mag, kind = 'linear')
-    h2os_ifn_p = interp1d(atm_lamb, atm_pow, kind = 'linear')
+    h2os_ifn = interp1d(atm_lamb, atm_mag, kind = 'quadratic')
+    h2os_ifn_p = interp1d(atm_lamb, atm_pow, kind = 'quadratic')
 
     return nonh2o_ifn, nonh2o_ifn_p, h2os_ifn, h2os_ifn_p
     
 
 
+include_wave_shift = 1
+
 std_txt_dir = "filt_iter=3_more_CALSPEC_10-20_not_blinded_fundoffset_NERSC/standards_txt"
-fits_dir = "filtered_extractions/Gregs_set/03-03_tellcorr/"
-subprocess.getoutput("rm -fr filtered_extractions/Gregs_set/03-03_tellcorr")
-subprocess.getoutput("cp -r filtered_extractions/Gregs_set/03-03 filtered_extractions/Gregs_set/03-03_tellcorr")
+fits_dir = "filtered_extractions/Gregs_set/03-03_tellcorr%s/" % ("_wave_shift"*include_wave_shift)
+subprocess.getoutput("rm -fr " + fits_dir)
+subprocess.getoutput("cp -r filtered_extractions/Gregs_set/03-03 " + fits_dir)
 
 n_coeff = 20
 
@@ -124,18 +131,26 @@ for nt in tqdm.tqdm(glob.glob(fits_dir + "/*/*")):
             all_fls.append(fl)
     
     if len(all_fls) > 0:
-        all_data = [np.array(all_obs), np.array(all_dobs), all_airmasses, nonh2o_ifn(lambs), nonh2o_ifn_p(lambs), h2os_ifn(lambs), h2os_ifn_p(lambs)]
+        all_data = [np.array(all_obs), np.array(all_dobs), all_airmasses, lambs]
         
-        ministart = np.ones(n_coeff*len(all_obs) + 2, dtype=np.float64)
+        ministart = np.ones(n_coeff*len(all_obs) + 3, dtype=np.float64)
         miniscale = ministart*1.
-        miniscale[0:2] = 0
+        miniscale[0:3] = 0
+        ministart[2] = 0.
 
         P, F, NA = miniLM_new(ministart = ministart,
-                              miniscale = miniscale, passdata = all_data, residfn = pullfn)
+                              miniscale = miniscale, passdata = all_data, residfn = pullfn, maxiter = 1)
+
+        miniscale[0] = 1.
+        miniscale[1] = 1.
 
         P, F, NA = miniLM_new(ministart = P,
-                              miniscale = ministart, passdata = all_data, residfn = pullfn)
+                              miniscale = miniscale, passdata = all_data, residfn = pullfn, maxiter = 3)
     
+        miniscale[2] = 1.
+
+        P, F, NA = miniLM_new(ministart = P,
+                              miniscale = miniscale, passdata = all_data, residfn = pullfn)
 
         model = modelfn(P, [all_data])
 
@@ -148,7 +163,10 @@ for nt in tqdm.tqdm(glob.glob(fits_dir + "/*/*")):
 
         plt.title(str(nt) + " non-h2o h2o: " + str(P[0:2]))
         plt.ylabel("Fractional Residual")
-        f_all_atm.write(str(nt) + "  " + str(P[0]) + "  " + str(P[1]) + '\n')
+        f_all_atm.write(str(nt) + "  " + str(P[0]) + "  " + str(P[1]))# + '\n')
+        if include_wave_shift:
+            f_all_atm.write("  " + str(P[2]))
+        f_all_atm.write('\n')
         f_all_atm.flush()
 
         plt.subplot(2,1,2)
@@ -159,12 +177,11 @@ for nt in tqdm.tqdm(glob.glob(fits_dir + "/*/*")):
             crval = f[0].header["CRVAL1"]
             cdelt = f[0].header["CDELT1"]
             lambs = crval + cdelt*np.arange(float(len(f[0].data)))
-        
-            nonh2o_ifn(lambs), nonh2o_ifn_p(lambs), h2os_ifn(lambs), h2os_ifn_p(lambs)
+    
           
             model = 1.
-            model *= 10.**(0.4  *  nonh2o_ifn(lambs)*(airmass*P[0])**nonh2o_ifn_p(lambs))
-            model *= 10.**(0.4  *  h2os_ifn(lambs)*(airmass*P[1])**h2os_ifn_p(lambs))
+            model *= 10.**(0.4  *  nonh2o_ifn(lambs*(1. + P[2]*0.0001))*(airmass*P[0])**nonh2o_ifn_p(lambs*(1. + P[2]*0.0001)))
+            model *= 10.**(0.4  *  h2os_ifn(lambs*(1. + P[2]*0.0001))*(airmass*P[1])**h2os_ifn_p(lambs*(1. + P[2]*0.0001)))
 
             f[0].data *= model
 

@@ -5,40 +5,91 @@ import time
 import tqdm
 import sys
 from statistics import mode
+import glob
+from FileRead import readcol
+
+data_key = sys.argv[1] # Example: 122
+min_phot_nights = int(sys.argv[2])
+new_pfl = "all_stan_%s_minphot=%i.pickle" % (data_key, min_phot_nights)
 
 
-all_data = pickle.load(open(sys.argv[1], 'rb'))
-new_pfl = sys.argv[1].replace("data", "stan")
+[all_P_nights] = readcol("../filtered_extractions/Pnights_incomplete.txt", 'a')
 
-assert sys.argv[1] != new_pfl
+all_ZP_names = []
+all_ZP_inds = []
 
+all_data = {}
+
+for pfl in tqdm.tqdm(np.sort(glob.glob("MFR_phot/*/*/*_%s_000_03-00_000.pickle" % data_key)[:1000])):
+    this_data = pickle.load(open(pfl, 'rb'))
+
+    if all_P_nights.count(this_data["nights"][0]):
+        this_ZP_name = this_data["nights"][0]
+    else:
+        this_ZP_name = pfl
+
+    if all_ZP_names.count(this_ZP_name) == 0:
+        all_ZP_names.append(this_ZP_name)
+
+    all_ZP_inds += [all_ZP_names.index(this_ZP_name)]*len(this_data["xs"])
+
+    for key in this_data:
+        try:
+            all_data[key] += list(this_data[key])
+        except:
+            all_data[key] = list(this_data[key])
+
+all_data["photos"] = [int(all_P_nights.count(item) == 1) for item in all_data["nights"]]
+print("Mean photometric ", np.mean(all_data["photos"]))
 
 for key in all_data:
+    all_data[key] = np.array(all_data[key])
     print(key, len(all_data[key]))
-    print(all_data[key])
-
-print("Filtering on S/N 10")
-
-good_inds = np.where(all_data["fluxes"]/all_data["dfluxes"] > 10)
-
-for key in all_data:
-    all_data[key] = all_data[key][good_inds]
-    print(key, len(all_data[key]))
-    
 
 
-obj_star_inds = [(all_data["objs"][i], all_data["star_inds"][i]) for i in range(len(all_data["objs"]))]
-obj_star_unique = list(set(obj_star_inds))
+all_obj_x_y = []
+all_unique_star_inds = []
 
-print("obj_star_unique", len(obj_star_unique))
-print("star_inds unique", len(set(all_data["star_inds"]))) # This line shows that each star_ind is only unique in an image, not globally
+for i in tqdm.trange(len(all_data["xs"])):
+    found = -10
 
-print("Filtering stars only seen once...")
-print(time.asctime())
-obj_star_unique = [item for item in obj_star_unique if obj_star_inds.count(item) > 1]
-print(time.asctime())
+    for j in range(len(all_obj_x_y)):
+        if found == -10:
+            if all_data["objects"][i] == all_obj_x_y[j][0]:
+                if (all_data["xs"][i] - all_obj_x_y[j][1])**2. + (all_data["ys"][i] - all_obj_x_y[j][2])**2. < 7.**2.:
+                    found = j
 
-print("obj_star_unique", len(obj_star_unique))
+    if found == -10:
+        all_unique_star_inds.append(len(all_obj_x_y)) # Starts with zero and then counts up
+        all_obj_x_y.append([all_data["objects"][i], all_data["xs"][i], all_data["ys"][i]])
+    else:
+        all_unique_star_inds.append(found)
+
+    if np.random.random() < 0.0001:
+        print("stars found so far ", len(all_obj_x_y))
+
+
+print("unique_stars ", len(all_obj_x_y))
+
+print("Filtering stars only seen on fewer than %i photometric nights..." % min_phot_nights)
+
+all_unique_star_inds = np.array(all_unique_star_inds)
+
+obj_star_unique = []
+
+for item in tqdm.tqdm(np.unique(all_unique_star_inds)):
+    inds = np.where((all_unique_star_inds == item)*(all_data["photos"] == 1))
+      
+    #print("item", item)
+    #print("inds ", inds)
+    #print("obj_star[inds]", obj_star[inds])
+    nights_obj_star_seen = np.unique(all_data["nights"][inds])
+    #print("nights_obj_star_seen", nights_obj_star_seen)
+
+    if len(nights_obj_star_seen) >= min_phot_nights:
+        obj_star_unique.append(item)
+
+print("obj_star unique", len(obj_star_unique))
 
 
 all_stan = {}
@@ -48,16 +99,14 @@ all_stan["obj_star_inds"] = []
 
 
 for i in tqdm.trange(len(all_data["star_inds"])):
-    if obj_star_unique.count(obj_star_inds[i]) > 0:
+    if obj_star_unique.count(obj_star[i]) > 0:
         for key in all_data:
             all_stan[key].append(all_data[key][i])
-        all_stan["obj_star_inds"].append(obj_star_unique.index(obj_star_inds[i]))
+        all_stan["obj_star_inds"].append(obj_star_unique.index(obj_star[i]))
 
 
-unique_zps = list(np.sort(np.unique(all_stan["zp_inds"])))
 
-all_stan["zp_inds"] = [unique_zps.index(item) for item in all_stan["zp_inds"]]
-
+all_stan["zp_inds"] = []
 
 
 assert len(all_stan["zp_inds"]) == len(all_stan["fluxes"])

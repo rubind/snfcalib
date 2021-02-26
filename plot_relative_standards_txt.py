@@ -18,6 +18,8 @@ filts = [[3300,4102],
          [6289,7607],
          [7607,9200]]
 
+max_lim = 0.02
+
 all_standards = []
 
 for path in sys.argv[1:]:
@@ -63,13 +65,18 @@ for path, color in zip(sys.argv[1:], ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728"
             plt.title(all_standards[i], size = 10)
             plt.axhline(0)
             plt.legend(loc = 'best', fontsize = 5)
-            plt.ylim(-0.1, 0.1)
             plt.xlabel("Wavelength", size = 10)
 
             plt.ylabel("-2.5*log$_{10}$ (Run/\n%s)" % sys.argv[1], size = 8)
 
             plt.xticks(size = 8)
             plt.yticks(size = 8)
+
+
+for i in range(len(all_standards)):
+    plt.subplot(len(all_standards) + len(filts), 1, i+1)
+    plt.ylim(-max_lim, max_lim)
+
 
 for j in range(len(filts)):
     plt.subplot(len(all_standards) + len(filts), 1, len(all_standards)+1+j)
