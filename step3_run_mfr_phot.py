@@ -2,10 +2,10 @@ import subprocess
 import glob
 import time
 import tqdm
-
+import sys
 
 def number_running():
-    qstat = subprocess.getoutput("qstat")
+    qstat = subprocess.getoutput("qstat | grep phot.sh")
     if qstat == "":
         return 0
     else:
@@ -13,8 +13,10 @@ def number_running():
     print("jobs running ", running)
     return running
 
+
 pwd = subprocess.getoutput("pwd")
-fls = glob.glob("/home/scpdata08/snfactory/snf-0300/sps/snovae/SRBregister/Prod/03-00/*/*/*_1_122_000_03-??_???.fits")
+print("Glob...")
+fls = glob.glob("/home/scpdata08/snfactory/snf-0300/sps/snovae/SRBregister/Prod/03-00/*/*/*_1_12[234]_000_03-??_???.fits")
 
 print(len(fls), "fls found")
 
@@ -30,7 +32,7 @@ while files_that_ran > 0:
         
         if glob.glob(globstr) == []:
 
-            f = open("run.sh", 'w')
+            f = open("phot.sh", 'w')
             f.write("cd " + pwd + '\n')
             f.write("python ../mfr_phot.py " + fl + '\n')
             f.close()
@@ -38,7 +40,7 @@ while files_that_ran > 0:
             while number_running() > 50:
                 time.sleep(0.5)
 
-            print(subprocess.getoutput("qsub run.sh"))
+            print(subprocess.getoutput("qsub phot.sh"))
             files_that_ran += 1
 
     while number_running() > 0:

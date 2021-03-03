@@ -52,6 +52,7 @@ assert fitsfl != pfl_name
 
 f = fits.open(fitsfl)
 dat = f[0].data*1.
+dat_orig = f[0].data*1.
 
 for i in range(len(dat[0])):
     dat[:,i] -= np.median(dat[:,i])
@@ -64,7 +65,7 @@ dat, CRmask = lacosmic.lacosmic(dat, contrast = 1.0, cr_threshold = 10, neighbor
 
 #wcs = astropy.wcs.WCS(f[0].header)
 airmass = f[0].header["AIRMASS"]
-exptime = f[0].header["EXPTIME"]
+exptime = f[0].header["EFFTIME"]
 obj = f[0].header["OBJECT"]
 jd = f[0].header["JD"]
 f.close()
@@ -86,15 +87,17 @@ inds = np.where(dat > sky_nmad*8.)
 
 #all_mods = []
 
-all_data = dict(xs = [], ys = [], fluxes = [], dfluxes = [], images = [], airmasses = [], nights = [], objects = [], exptimes = [], JDs = [])
+all_data = dict(xs = [], ys = [], fluxes = [], dfluxes = [], images = [], airmasses = [], nights = [], objects = [], exptimes = [], JDs = [], all_cutouts = [],
+                all_models = [], all_resids = [])
 
 all_cutouts = []
 
 for i, j in zip(inds[0], inds[1]):
     if i > 15 and i < len(dat) - 15 and j > 15 and j < len(dat[0]) - 15:
         subdat = dat[i-15:i+16, j-15:j+16]
+        subdat_orig = dat_orig[i-15:i+16, j-15:j+16]
 
-        if (subdat == 0).sum() < 150:
+        if (subdat_orig == 0).sum() < 150:
             if dat[i,j] == subdat.max():
                 if dat[i,j] < 60000:
                     subCR = CRmask[i-3:i+4, j-3:j+4]
@@ -154,6 +157,9 @@ for i, j in zip(inds[0], inds[1]):
                                 tmp_resid = subdat - tmp_mod
 
                                 all_cutouts.append(np.concatenate((subdat, tmp_mod, tmp_resid)))
+                                all_data["all_cutouts"].append(subdat)
+                                all_data["all_models"].append(tmp_mod)
+                                all_data["all_resids"].append(tmp_resid)
 
                         #tmp_pulls = tmp_resid/subuncs
                         
@@ -168,6 +174,9 @@ for i, j in zip(inds[0], inds[1]):
                         #    all_mods.append(np.concatenate((subdat, 0*subdat, 0*subdat)))
 
 #f.close()
+for key in all_data:
+    all_data[key] = np.array(all_data[key])
+
 
 subdats_length = int(np.ceil(np.sqrt(len(all_cutouts))))
 all_cutouts_merged = np.zeros([subdats_length*31*3, subdats_length*31], dtype=np.float64)
