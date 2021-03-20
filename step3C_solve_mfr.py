@@ -35,13 +35,18 @@ parameters {
 
 
 model {
-    real mod_mag;
+    vector [n_obs] model_mags;
 
     for (i in 1:n_obs) {
         if (incl[i] == 1) {
-            mod_mag = mags[star_inds[i] + 1] - zps[zp_inds[i] + 1] + obs_airmasses[i]*atm_k;
-            target += log_sum_exp(   log(1 - out_frac) + normal_lpdf(obs_mags[i] | mod_mag, sqrt(obs_dmags[i]^2 + sig_in^2)),
-                                  log(out_frac) + normal_lpdf(obs_mags[i] | mod_mag, sqrt(obs_dmags[i]^2 + sig_out^2))                                 );
+            model_mags[i] = mags[star_inds[i] + 1] - zps[zp_inds[i] + 1] + obs_airmasses[i]*atm_k;
+        }
+    }
+
+    for (i in 1:n_obs) {
+        if (incl[i] == 1) {
+            target += log_sum_exp(   log(1 - out_frac) + normal_lpdf(obs_mags[i] | model_mags[i], sqrt(obs_dmags[i]^2 + sig_in^2)),
+                                     log(out_frac) + normal_lpdf(obs_mags[i] | model_mags[i], sqrt(obs_dmags[i]^2 + sig_out^2))   );
         }
     }
 
@@ -55,8 +60,9 @@ model {
 all_stan = pickle.load(open(sys.argv[1], 'rb'))
 n_iter = int(sys.argv[2])
 include_nonphoto = int(sys.argv[3])
+fitbeta = int(sys.argv[4])
 
-pfl_name = sys.argv[1].replace("all_stan", "fit_params").replace(".", "_it=" + str(n_iter) + "_includeNP=" + str(include_nonphoto) + ".")
+pfl_name = sys.argv[1].replace("all_stan", "fit_params").replace(".", "_it=" + str(n_iter) + "_includeNP=" + str(include_nonphoto) + "_fitbeta=" + str(fitbeta) + ".")
 assert sys.argv[1] != pfl_name
 
 
@@ -84,6 +90,10 @@ stan_data = dict(n_zps = len(all_stan["all_ZP_names"]),
                  obs_dmags = 2.5/np.log(10.) * all_stan["dfluxes"]/all_stan["fluxes"],
                  obs_airmasses = all_stan["airmasses"],
                  incl = incl)
+
+if fitbeta:
+    stan_data["obs_mags"] = -2.5*np.log10(all_stan["betafluxes"]/all_stan["exptimes"])
+    stan_data["obs_dmags"] = -2.5*np.log10(all_stan["betadfluxes"]/all_stan["betafluxes"])
 
 
 try:

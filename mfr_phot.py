@@ -16,7 +16,7 @@ def modelfn(P, alldata):
     ys = alldata[0][1]
     r2s = (xs - P[1])**2. / P[3]**2. + (ys - P[2])**2. / P[4]**2.
 
-    beta = 2.7
+    beta = P[5]
     PSF = (beta - 1.)/(np.pi * P[3] * P[4])  *  (1. + r2s)**(-beta)
     model = P[0]*PSF
     
@@ -35,15 +35,18 @@ def chi2fn(P, alldata):
         return 1e100
     if P[4] < 1:
         return 1e100
+    if P[5] < 1.2 or P[5] > 12:
+        return 1e100
 
     if P[0] < 0:
         return 1e100
 
     pulls = pullfn(P, alldata)
-    return np.dot(pulls, pulls)
+    return np.dot(pulls, pulls) + (P[5] - 4.3)**2.
 
 
 fitsfl = sys.argv[1]
+verbose = len(sys.argv) > 2
 night = fitsfl.split("/")[-1][:6]
 pfl_name = fitsfl.split("/")[-1].replace(".fits", ".pickle")
 starfl_name = fitsfl.split("/")[-1].replace(".fits", "_stars.fits")
@@ -58,7 +61,8 @@ for i in range(len(dat[0])):
     dat[:,i] -= np.median(dat[:,i])
 
 dat -= sep.Background(dat, fw = 2, fh = 2, bw=64, bh=64)
-#save_img(dat, "dat.fits")
+if verbose:
+    save_img(dat, "dat.fits")
 
 sky_nmad = NMAD(dat)
 dat, CRmask = lacosmic.lacosmic(dat, contrast = 1.0, cr_threshold = 10, neighbor_threshold = 2, effective_gain = 1.0, readnoise = sky_nmad)
@@ -87,8 +91,10 @@ inds = np.where(dat > sky_nmad*8.)
 
 #all_mods = []
 
-all_data = dict(xs = [], ys = [], fluxes = [], dfluxes = [], images = [], airmasses = [], nights = [], objects = [], exptimes = [], JDs = [], all_cutouts = [],
-                all_models = [], all_resids = [])
+all_data = dict(xs = [], ys = [], fluxes = [], dfluxes = [],
+                images = [], airmasses = [], nights = [], objects = [], exptimes = [], JDs = [], all_cutouts = [],
+                all_models = [], all_resids = [], all_fwhmxs = [], all_fwhmys = [],
+                betafluxes = [], betadfluxes = [], betabetas = [], beta_fwhmxs = [], beta_fwhmys = [])
 
 all_cutouts = []
 
@@ -118,19 +124,23 @@ for i, j in zip(inds[0], inds[1]):
                         #try:
                         #P, F, Cmat = miniLM_new(ministart = [subdat.max()*25., j+1, i+1, 5.], miniscale = [1000., 1., 1., 1.], residfn = pullfn, passdata = [subx, suby, subdat, subuncs], verbose = True)
 
+                        #P, F, Cmat = miniNM_new(ministart = [subdat.max()*25., j+1, i+1, 5., 5., 4.3],
+                        #                        miniscale = [100., 1., 1., 1., 1., 1.], chi2fn = chi2fn, passdata = [subx, suby, subdat, subuncs])
+
+
                         try:
-                            P, F, Cmat = miniNM_new(ministart = [subdat.max()*25., j+1, i+1, 5., 5.],
-                                                    miniscale = [100., 0., 0., 0., 0.], chi2fn = chi2fn, passdata = [subx, suby, subdat, subuncs])
+                            P, F, Cmat = miniNM_new(ministart = [subdat.max()*25., j+1, i+1, 5., 5., 4.3],
+                                                    miniscale = [100., 0., 0., 0., 0., 0.], chi2fn = chi2fn, passdata = [subx, suby, subdat, subuncs])
 
                             P, F, Cmat = miniNM_new(ministart = P,
-                                                    miniscale = [P[0]/10., 1., 1., 1., 1.], chi2fn = chi2fn, passdata = [subx, suby, subdat, subuncs])
+                                                    miniscale = [P[0]/10., 1., 1., 1., 1., 0.], chi2fn = chi2fn, passdata = [subx, suby, subdat, subuncs])
                             Cmat[0,0]
                             good_fit = 1
                         except:
                             good_fit = 0
 
                         if good_fit:
-                            if P[0]/np.sqrt(Cmat[0,0]) > 10 and P[3] > 1.2 and P[4] > 1.2:
+                            if P[0]/np.sqrt(Cmat[0,0]) > 10 and P[3] > 1.5 and P[4] > 1.5:
                                 #ra, dec = wcs.all_pix2world(P[1], P[2], 1)
 
                                 star_count = len(all_data["xs"])
@@ -141,6 +151,8 @@ for i, j in zip(inds[0], inds[1]):
                                 all_data["ys"].append(P[2])
                                 all_data["fluxes"].append(P[0])
                                 all_data["dfluxes"].append(np.sqrt(Cmat[0,0]))
+                                all_data["all_fwhmxs"].append(P[3])
+                                all_data["all_fwhmys"].append(P[4])
                                 #all_data["RAs"].append(ra)
                                 #all_data["Decs"].append(dec)
                                 all_data["images"].append(fitsfl)
@@ -160,6 +172,24 @@ for i, j in zip(inds[0], inds[1]):
                                 all_data["all_cutouts"].append(subdat)
                                 all_data["all_models"].append(tmp_mod)
                                 all_data["all_resids"].append(tmp_resid)
+
+
+
+                                P, F, Cmat = miniNM_new(ministart = P,
+                                                        miniscale = [P[0]/10., 1., 1., 1., 1., 1.], chi2fn = chi2fn, passdata = [subx, suby, subdat, subuncs], verbose = False)
+                                
+
+                                # betafluxes = [], betadfluxes = [], betabetas = [], beta_fwhmxs = [], beta_fwhmys = []
+                                all_data["betafluxes"].append(P[0])
+                                try:
+                                    Cmat[0,0]
+                                    all_data["betadfluxes"].append(np.sqrt(Cmat[0,0]))
+                                except:
+                                    all_data["betadfluxes"].append(all_data["betafluxes"][-1]*all_data["dfluxes"][-1]/all_data["fluxes"][-1])
+                                all_data["betabetas"].append(P[5])
+                                all_data["beta_fwhmxs"].append(P[3])
+                                all_data["beta_fwhmys"].append(P[4])
+                                
 
                         #tmp_pulls = tmp_resid/subuncs
                         
