@@ -100,3 +100,13 @@ F2 is used (V)					5853A
 F3 is used					7252A
 F4 is used					8409A
 F5 is reddest (not used, fringing)	9458A
+
+grep 12_123 ~aldering/Cosmo_Analysis/BLACKSTONE/MFRvals.txt 
+12_123_027_003  1.053   0.763    0.029    0.294     0.041
+12_123_027_003  1.053   0.763    0.029    0.294     0.041
+
+Airmass
+Scalar ratio
+Scalar uncertainty
+Magnitude
+Magnitude Uncertainty
