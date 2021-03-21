@@ -7,47 +7,93 @@ import pickle
 import sys
 import subprocess
 import sep
+import pystan
+
+stan_code = """
+data {
+    int n_stars;
+    int patch;
+
+    matrix [patch, patch] fluxes [n_stars];
+    matrix [patch, patch] dfluxes [n_stars];
+    matrix [patch, patch] xs [n_stars];
+    matrix [patch, patch] ys [n_stars];
+}
+
+parameters {
+    vector <lower = 1, upper = 20> [n_stars] fwhmxs;
+    vector <lower = 1, upper = 20> [n_stars] fwhmys;
+    vector <lower = 1.2, upper = 20> [n_stars] betas;
+    vector <lower = 1.2, upper = 20> [n_stars] ampls;
+
+    vector [n_stars] x0s;
+    vector [n_stars] y0s;
+
+    real fwhmx_mu;
+    real <lower = 0.1> fwhmx_sig;
+    real fwhmy_mu;
+    real <lower = 0.1> fwhmy_sig;
+    real beta_mu;
+    real <lower = 0.05> beta_sig;
+
+    real <lower = 2> outl_scale;
+    real <lower = 0.005, upper = 0.25> outl_frac;
+}
+
+transformed parameters {
+    matrix [patch, patch] model_flux [n_stars];
+    real sky_est;
+    vector [n_stars] inl_LL;
+    vector [n_stars] outl_LL;
+    matrix [patch, patch] r2;
+
+    for (i in 1:n_stars) {
+        r2 = (xs[i] - x0s[i]) .* (xs[i] - x0s[i]) / (fwhmxs[i]^2) + 
+             (ys[i] - y0s[i]) .* (ys[i] - y0s[i]) / (fwhmys[i]^2);
+
+
+        model_flux[i] = ampls[i]*((betas[i] - 1.)*(1. + r2)^(-beta)) / (3.1415926535*fwhmxs[i]*fwhmys[i]);
+        sky_est = (fluxes[i] - model_flux[i])/dfluxes[i]/dfluxes[i]) / (1/dfluxes[i]dfluxes[i]);
+        model_flux[i] -= sky_est;
+
+        inl_LL[i] = log(1. - outl_frac)
+                  + normal_lpdf(fwhmxs[i] | fwhmx_mu, fwhmx_sig)
+                  + normal_lpdf(fwhmys[i] | fwhmy_mu, fwhmy_sig)
+                  + normal_lpdf(betas[i] | beta_mu, beta_sig);
+
+        outl_LL[i] = log(outl_frac)
+                   + normal_lpdf(fwhmxs[i] | fwhmx_mu, fwhmx_sig*outl_scale)
+                   + normal_lpdf(fwhmys[i] | fwhmy_mu, fwhmy_sig*outl_scale)
+                   + normal_lpdf(betas[i] | beta_mu, beta_sig*outl_scale);
+    }
+}
+
+model {
+    for (i in 1:n_stars) {
+        fluxes[i] ~ normal(model_flux[i], dfluxes[i]);
+        target += log_sum_exp(inl_LL[i], outl_LL[i]);
+    }
+
+    fwhmx_mu ~ normal(7, 10);
+    fwhmx_sig ~ normal(2, 2);
+
+    fwhmy_mu ~ normal(7, 10);
+    fwhmy_sig ~ normal(2, 2);
+
+    beta_mu ~ normal(4, 5);
+    beta_sig ~ normal(2, 2);
+}
+
+"""
+
+
 
 def NMAD(vals):
     return 1.4826*np.median(np.abs(vals - np.median(vals)))
 
-def modelfn(P, alldata):
-    xs = alldata[0][0]
-    ys = alldata[0][1]
-    r2s = (xs - P[1])**2. / P[3]**2. + (ys - P[2])**2. / P[4]**2.
 
-    beta = P[5]
-    PSF = (beta - 1.)/(np.pi * P[3] * P[4])  *  (1. + r2s)**(-beta)
-    model = P[0]*PSF
-    
-    sky_mod = ((alldata[0][2] - model)/(alldata[0][3]**2.)).sum() / (1/alldata[0][3]**2.).sum()
-    
-    return model + sky_mod
-
-
-def pullfn(P, alldata):
-    model = modelfn(P, alldata)
-    pulls = (alldata[0][2] - model)/alldata[0][3]
-    return pulls.flatten()
-
-def chi2fn(P, alldata):
-    if P[3] < 1:
-        return 1e100
-    if P[4] < 1:
-        return 1e100
-    if P[5] < 1.2 or P[5] > 12:
-        return 1e100
-
-    if P[0] < 0:
-        return 1e100
-
-    pulls = pullfn(P, alldata)
-    return np.dot(pulls, pulls) + (P[5] - 4.3)**2.
-
-
-fitsfl = sys.argv[1]
-verbose = len(sys.argv) > 2
-night = fitsfl.split("/")[-1][:6]
+fitsprefix = sys.argv[1]
+night = fitsprefix.split("/")[-1][:6]
 pfl_name = fitsfl.split("/")[-1].replace(".fits", ".pickle")
 starfl_name = fitsfl.split("/")[-1].replace(".fits", "_stars.fits")
 
