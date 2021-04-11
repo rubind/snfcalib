@@ -294,8 +294,9 @@ while enough_samples == 0:
     fit = sm.sampling(data=stan_data, iter=400, chains=4, refresh = 10, init = initfn)
     fit_params = fit.extract(permuted = True)
 
-    print(fit)
+
     if verbose:
+        print(fit)
         plt.hist(fit_params["lp__"], bins = 30)
 
     lp_range = scoreatpercentile(fit_params["lp__"], [90, 99]) # +2.33 sigma vs +1.28
