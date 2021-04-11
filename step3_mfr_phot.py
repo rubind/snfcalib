@@ -14,124 +14,74 @@ import subprocess
 import sep
 import pystan
 import glob
+import tqdm
 from scipy.stats import scoreatpercentile
 
 def initfn():
     print("InitFN!")
-    return dict(fwhmxs = np.random.random(size = stan_data["n_stars"]) + 6,
-                fwhmys = np.random.random(size = stan_data["n_stars"]) + 6,
-                betas = np.random.random(size = stan_data["n_stars"]) + 4,
-                ampls = np.clip([np.sum(item) for item in stan_data["fluxes"]], 100, 1e8),
-                dx0s = np.random.normal(size = stan_data["n_stars"])*0.25,
-                dy0s = np.random.normal(size = stan_data["n_stars"])*0.25,
-                
-                fwhmx_mu = np.random.random() + 6,
-                fwhmx_sig = np.random.random() + 0.5,
-                fwhmy_mu = np.random.random() + 6,
-                fwhmy_sig = np.random.random() + 0.5,
-                beta_mu = np.random.random() + 4,
-                beta_sig = np.random.random()*0.5 + 0.5,
-                logbeta_mu = 1. + np.random.random()*0.1,
-                logbeta_sig = 0.3,
-                
-                outl_scale = np.random.random() + 4,
-                outl_frac = np.random.random()*0.05 + 0.02)
-
+    return dict(fwhmxs = np.random.random() + 6,
+                fwhmys = np.random.random() + 6,
+                betas = np.random.random() + 4,
+                ampls = np.clip(np.sum(stan_data["fluxes"]), 100, 1e8),
+                dx0 = np.random.normal()*0.25,
+                dy0 = np.random.normal()*0.25,
+                )
 
 stan_code = """
 data {
-    int n_stars;
     int patch;
 
-    matrix [patch, patch] fluxes [n_stars];
-    matrix [patch, patch] dfluxes [n_stars];
-    matrix [patch, patch] xs [n_stars];
-    matrix [patch, patch] ys [n_stars];
+    matrix [patch, patch] fluxes;
+    matrix [patch, patch] dfluxes;
+    matrix [patch, patch] xs;
+    matrix [patch, patch] ys;
 
-    vector [n_stars] xcent;
-    vector [n_stars] ycent;
+    real xcent;
+    real ycent;
 }
 
 parameters {
-    vector <lower = 1, upper = 20> [n_stars] fwhmxs;
-    vector <lower = 1, upper = 20> [n_stars] fwhmys;
-    vector <lower = 1.2, upper = 20> [n_stars] betas;
-    vector <lower = 0> [n_stars] ampls;
+    real <lower = 1, upper = 30> fwhmx;
+    real <lower = 1, upper = 30> fwhmy;
+    real <lower = 1.2, upper = 20> beta;
+    real <lower = 0> ampl;
 
-    vector [n_stars] dx0s;
-    vector [n_stars] dy0s;
-
-    real fwhmx_mu;
-    real <lower = 0.1> fwhmx_sig;
-    real fwhmy_mu;
-    real <lower = 0.1> fwhmy_sig;
-    real logbeta_mu;
-    real <lower = 0.05> logbeta_sig;
-
-    real <lower = 2> outl_scale;
-    real <lower = 0.005, upper = 0.25> outl_frac;
+    real dx0;
+    real dy0;
 }
 
 transformed parameters {
-    matrix [patch, patch] model_flux [n_stars];
+    matrix [patch, patch] model_flux;
     real sky_est;
-    vector [n_stars] inl_LL;
-    vector [n_stars] outl_LL;
     matrix [patch, patch] r2;
 
-    vector [n_stars] x0s;
-    vector [n_stars] y0s;
+    real x0;
+    real y0;
 
     real alphx;
     real alphy;
 
-    x0s = xcent + dx0s;
-    y0s = ycent + dy0s;
+    x0 = xcent + dx0;
+    y0 = ycent + dy0;
 
-    for (i in 1:n_stars) {
-        alphx = fwhmxs[i]/(2. * sqrt(2^(1/betas[i]) - 1.));
-        alphy = fwhmys[i]/(2. * sqrt(2^(1/betas[i]) - 1.));
+    alphx = fwhmx/(2. * sqrt(2^(1/beta) - 1.));
+    alphy = fwhmy/(2. * sqrt(2^(1/beta) - 1.));
 
-        r2 = (xs[i] - x0s[i]) .* (xs[i] - x0s[i]) / (alphx^2) + 
-             (ys[i] - y0s[i]) .* (ys[i] - y0s[i]) / (alphy^2);
+    r2 = (xs - x0) .* (xs - x0) / (alphx^2) + 
+         (ys - y0) .* (ys - y0) / (alphy^2);
 
-        model_flux[i] = ampls[i]*(betas[i] - 1.)*exp(-betas[i]*log(1. + r2)) / (3.1415926535*alphx*alphy);
-        sky_est = sum((fluxes[i] - model_flux[i]) ./ (dfluxes[i] .* dfluxes[i])) / sum(1 ./ (dfluxes[i] .* dfluxes[i]) );
-        model_flux[i] += sky_est;
-
-        inl_LL[i] = log(1. - outl_frac)
-                  + normal_lpdf(fwhmxs[i] | fwhmx_mu, fwhmx_sig)
-                  + normal_lpdf(fwhmys[i] | fwhmy_mu, fwhmy_sig)
-                  + lognormal_lpdf(betas[i] | logbeta_mu, logbeta_sig);
-
-        outl_LL[i] = log(outl_frac)
-                   + normal_lpdf(fwhmxs[i] | fwhmx_mu, fwhmx_sig*outl_scale)
-                   + normal_lpdf(fwhmys[i] | fwhmy_mu, fwhmy_sig*outl_scale)
-                   + lognormal_lpdf(betas[i] | logbeta_mu, logbeta_sig*outl_scale);
-    }
+    model_flux = ampl*(beta - 1.)*exp(-beta*log(1. + r2)) / (3.1415926535*alphx*alphy);
+    sky_est = sum((fluxes - model_flux) ./ (dfluxes .* dfluxes)) / sum(1 ./ (dfluxes .* dfluxes) );
+    model_flux += sky_est;
 }
 
 model {
-    for (i in 1:n_stars) {
-        for (j in 1:patch) {
-            fluxes[i][j] ~ normal(model_flux[i][j], dfluxes[i][j]);
-        }
-        target += log_sum_exp(inl_LL[i], outl_LL[i]);
+    for (j in 1:patch) {
+        fluxes[j] ~ normal(model_flux[j], dfluxes[j]);
     }
-
-    fwhmx_mu ~ normal(7, 5);
-    fwhmx_sig ~ normal(0, 2);
-
-    fwhmy_mu ~ normal(7, 5);
-    fwhmy_sig ~ normal(0, 2);
-
-    logbeta_mu ~ normal(0.7, 0.5);
-    logbeta_sig ~ normal(0.25, 0.5);
-
-    dx0s ~ normal(0, 5);
-    dy0s ~ normal(0, 5);
-
-    outl_scale ~ normal(0, 10);
+    
+    dx0 ~ normal(0, 5);
+    dy0 ~ normal(0, 5);
 }
 
 """
@@ -204,7 +154,6 @@ for fitsfl in fitsfls:
 
     print("sky_nmad", sky_nmad)
     inds = np.where(dat > sky_nmad*8.)
-
 
 
     for i, j in zip(inds[0], inds[1]):
@@ -287,90 +236,117 @@ except:
     pickle.dump([sm, stan_code], open("photometry_stan.pickle", 'wb'))
 
 if verbose:
+    print(stan_data["fluxes"])
     save_patches(stan_data["fluxes"], "stan_data_fluxes.fits")
 
-enough_samples = 0
-while enough_samples == 0:
-    fit = sm.sampling(data=stan_data, iter=400, chains=4, refresh = 10, init = initfn)
-    fit_params = fit.extract(permuted = True)
+all_fit_params = dict(xs = [], ys = [], betas = [], fwhmxs = [], fwhmys = [], fluxes = [], dfluxes = [],
+                      all_resids = [], all_models = [], all_fluxes = [], fit_converged = [])
 
-    print(fit)
+for i in tqdm.trange(stan_data["n_stars"]):
+    this_stan_data = {}
+    for key in ["fluxes", "dfluxes", "xs", "ys", "xcent", "ycent"]:
+        this_stan_data[key] = stan_data[key][i]
+    this_stan_data["patch"] = len(this_stan_data["fluxes"])
+
+    enough_samples = 0
+    iter_to_run = 1500
+
+    while enough_samples == 0 and iter_to_run < 5000:
+
+        fit = sm.sampling(data=this_stan_data, iter=iter_to_run, chains=4, refresh = 100, init = initfn)
+        fit_params = fit.extract(permuted = True)
+
+        if verbose:
+            save_img(np.median(fit_params["model_flux"], axis = 0), "model_flux.fits")
+            print(fit)
+            plt.hist(fit_params["lp__"], bins = 30)
+            print("S/N", np.median(fit_params["ampl"])/NMAD(fit_params["ampl"]))
+
+        lp_range = scoreatpercentile(fit_params["lp__"], [80, 99]) # +2.33 sigma vs +0.788 = 1.5 sigma
+
+        min_lp = lp_range[0] - (lp_range[1] - lp_range[0])*4 # About -5 sigma
+        good_inds = np.where(fit_params["lp__"] > min_lp)
+
+        for key in ["model_flux", "fwhmx"]:
+            print(key, fit_params[key].shape)
+
+        for key in fit_params:
+            fit_params[key] = fit_params[key][good_inds]
+
+        for key in ["model_flux", "fwhmx"]:
+            print(key, fit_params[key].shape)
+
+        if len(fit_params["lp__"]) > iter_to_run*0.75: # 1.5 good chains
+            enough_samples = 1
+        else:
+            iter_to_run += 1000
+            if verbose:
+                plt.close() # Throw that histogram away!
+
+
     if verbose:
-        plt.hist(fit_params["lp__"], bins = 30)
+        print("S/N", np.median(fit_params["ampl"])/NMAD(fit_params["ampl"]))
+        plt.axvline(min_lp)
+        plt.savefig("lp_hist.pdf")
+        plt.close()
+        pickle.dump(fit_params, open("fit_params.pickle", 'wb'))
 
-    lp_range = scoreatpercentile(fit_params["lp__"], [90, 99]) # +2.33 sigma vs +1.28
+    all_fit_params["xs"].append(np.median(fit_params["x0"]))
+    all_fit_params["ys"].append(np.median(fit_params["y0"]))
+    all_fit_params["betas"].append(np.median(fit_params["beta"]))
+    all_fit_params["fwhmxs"].append(np.median(fit_params["fwhmx"]))
+    all_fit_params["fwhmys"].append(np.median(fit_params["fwhmy"]))
+    all_fit_params["fluxes"].append(np.median(fit_params["ampl"]))
+    all_fit_params["dfluxes"].append(NMAD(fit_params["ampl"]))
+    all_fit_params["all_models"].append(np.median(fit_params["model_flux"], axis = 0))
+    all_fit_params["all_fluxes"].append(this_stan_data["fluxes"])
+    all_fit_params["all_resids"].append(this_stan_data["fluxes"] - all_fit_params["all_models"][-1])
+    all_fit_params["fit_converged"].append(enough_samples)
 
-    min_lp = lp_range[0] - (lp_range[1] - lp_range[0])*5 # About -4 sigma
-    good_inds = np.where(fit_params["lp__"] > min_lp)
-
-    for key in ["model_flux", "logbeta_mu", "fwhmxs"]:
-        print(key, fit_params[key].shape)
-
-    for key in fit_params:
-        fit_params[key] = fit_params[key][good_inds]
-
-    for key in ["model_flux", "logbeta_mu", "fwhmxs"]:
-        print(key, fit_params[key].shape)
-
-    if len(fit_params["lp__"]) > 300: # 200 samples per chain, so more than one good chain
-        enough_samples = 1
-    else:
-        plt.close() # Throw that histogram away!
-
-if verbose:
-    plt.axvline(min_lp)
-    plt.savefig("lp_hist.pdf")
-    plt.close()
-    pickle.dump(fit_params, open("fit_params.pickle", 'wb'))
 
 
 for image in np.unique(all_data["images"]):
-    this_data = dict(xs = [], ys = [], logbeta_mu = [], logbeta_sig = [], outl_frac = [], betas = [], fwhmxs = [], fwhmys = [], fluxes = [], dfluxes = [],
-                     all_resids = [], all_models = [], all_fluxes = [])
+    this_data = {}
+
     for key in all_data:
         this_data[key] = []
 
-    assert len(all_data["images"]) == len(fit_params["inl_LL"][0])
+    for key in all_fit_params:
+        this_data[key] = []
+
+    assert len(all_data["images"]) == len(all_fit_params["xs"])
     assert len(all_data["images"]) == len(stan_data["fluxes"])
     patches = []
 
     for i in range(len(all_data["images"])):
         if all_data["images"][i] == image:
-            this_flux = np.median(fit_params["ampls"][:,i])
-            this_dflux = NMAD(fit_params["ampls"][:,i])
-            this_mod = np.median(fit_params["model_flux"][:,i], axis = 0)
-            inl_minus_outl = np.median(fit_params["inl_LL"][:,i]) - np.median(fit_params["outl_LL"][:,i])
 
-            if inl_minus_outl > 0 and (this_flux/this_dflux > 10.):
-                for key in ["fwhmxs", "fwhmys", "betas"]:
-                    this_data[key].append(np.median(fit_params[key][:,i]))
-
-                for key in ["logbeta_mu", "logbeta_sig", "outl_frac"]:
-                    this_data[key].append(np.median(fit_params[key]))
-
-                this_data["xs"].append(np.median(fit_params["x0s"][:,i]))
-                this_data["ys"].append(np.median(fit_params["y0s"][:,i]))
-                this_data["fluxes"].append(this_flux)
-                this_data["dfluxes"].append(this_dflux)
-                
-                
-                this_data["all_resids"].append(  stan_data["fluxes"][i] - this_mod  )
-                this_data["all_models"].append(  this_mod  )
-                this_data["all_fluxes"].append(  stan_data["fluxes"][i]  )
+            if ((all_fit_params["fit_converged"][i] == 1)
+                and (all_fit_params["fluxes"][i]/all_fit_params["dfluxes"][i] > 10.)
+                and (all_fit_params["fwhmxs"][i] > 1.2)
+                and (all_fit_params["fwhmxs"][i] < 29)
+                and (all_fit_params["fwhmys"][i] > 1.2)
+                and (all_fit_params["fwhmys"][i] < 29)):
 
                 for key in all_data:
                     this_data[key].append(all_data[key][i])
-                good_obs = 1
-                print("good obs", i, inl_minus_outl, "SNR", this_flux/this_dflux)
-            else:
-                good_obs = -1
-                print("bad obs", i, inl_minus_outl)
 
-            patches.append(np.concatenate((stan_data["fluxes"][i]*good_obs,
-                                           this_mod*good_obs,
-                                           (stan_data["fluxes"][i] - this_mod)*good_obs
+                for key in all_fit_params:
+                    this_data[key].append(all_fit_params[key][i])
+                good_obs = 1
+                
+            else:
+                good_obs = 0
+                
+            patches.append(np.concatenate((all_fit_params["all_fluxes"][i]*(good_obs*2. - 1.),
+                                           all_fit_params["all_models"][i]*(good_obs*2. - 1.),
+                                           all_fit_params["all_resids"][i]*(good_obs*2. - 1.)
                                        )))
 
+            patches[-1][-2:,-4:] *= 0.
+            patches[-1][-1,-1] = all_fit_params["fluxes"][i]/all_fit_params["dfluxes"][i]
+            patches[-1][-1,-2] = all_fit_params["fwhmxs"][i]
+            patches[-1][-1,-3] = all_fit_params["fwhmys"][i]
 
 
     wd = "MFR_phot/" + "/".join(night.split("_")) + "/"
