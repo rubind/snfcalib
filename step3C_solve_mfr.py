@@ -60,7 +60,7 @@ model {
 all_stan = pickle.load(open(sys.argv[1], 'rb'))
 n_iter = int(sys.argv[2])
 include_nonphoto = int(sys.argv[3])
-fitbeta = int(sys.argv[4])
+fitbeta = 1 #int(sys.argv[4])
 
 pfl_name = sys.argv[1].replace("all_stan", "fit_params").replace(".", "_it=" + str(n_iter) + "_includeNP=" + str(include_nonphoto) + "_fitbeta=" + str(fitbeta) + ".")
 assert sys.argv[1] != pfl_name
@@ -91,9 +91,9 @@ stan_data = dict(n_zps = len(all_stan["all_ZP_names"]),
                  obs_airmasses = all_stan["airmasses"],
                  incl = incl)
 
-if fitbeta:
-    stan_data["obs_mags"] = -2.5*np.log10(all_stan["betafluxes"]/all_stan["exptimes"])
-    stan_data["obs_dmags"] = -2.5*np.log10(all_stan["betadfluxes"]/all_stan["betafluxes"])
+#if fitbeta:
+#    stan_data["obs_mags"] = -2.5*np.log10(all_stan["betafluxes"]/all_stan["exptimes"])
+#    stan_data["obs_dmags"] = -2.5*np.log10(all_stan["betadfluxes"]/all_stan["betafluxes"])
 
 
 try:
