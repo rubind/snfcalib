@@ -4,7 +4,7 @@ import pystan
 import subprocess
 import sys
 from DavidsNM import save_img
-
+import tqdm
 
 stan_code = """
 data {
@@ -61,7 +61,7 @@ model {
 }
 """
 
-night_to_solve = "11_262"
+night_to_solve = sys.argv[1]
 
 all_stan_data = dict(atm_k = [], obs_mag = [], obs_dmag = [], airmasses = [], sig_in = [], sig_out = [], out_frac = [],
                      im_inds = [], star_inds = [], filt_inds = [])
@@ -72,7 +72,7 @@ unique_filters = [] # Note: some nights may be missing a filter, so cannot assum
 stan_star_samples = [] # Should match in length with unique_stars
 
 
-for fit_params_pfl in sys.argv[1:]:
+for fit_params_pfl in tqdm.tqdm(sys.argv[2:]):
     all_stan, stan_data, fit_params = pickle.load(open(fit_params_pfl, 'rb'))
 
 
@@ -152,4 +152,4 @@ fit_params = fit.extract(permuted = True)
 print(fit)
 
 for i in range(len(unique_images)):
-    print(unique_images[i], np.median(fit_params["gray_zp"][:, i]), np.std(fit_params["gray_zp"][:, i]))
+    print("gray_zp", unique_images[i], np.median(fit_params["gray_zp"][:, i]), np.std(fit_params["gray_zp"][:, i]))
