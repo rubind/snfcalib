@@ -130,13 +130,16 @@ for fitsfl in fitsfls:
     dat_orig = f[0].data*1.
 
     for i in range(len(dat[0])):
-        dat[:,i] -= np.median(dat[:,i])
+        if any(dat_orig[:,i] != 0):
+            dat[:,i] -= np.median(dat[:,i][dat_orig[:,i] != 0])
 
     dat -= sep.Background(dat, fw = 2, fh = 2, bw=64, bh=64)
     if verbose:
         save_img(dat, "dat.fits")
 
-    sky_nmad = NMAD(dat)
+    sky_nmad = NMAD(dat[dat_orig != 0])
+
+    print("sky_nmad", sky_nmad)
     dat, CRmask = lacosmic.lacosmic(dat, contrast = 1.0, cr_threshold = 10, neighbor_threshold = 2, effective_gain = 1.0, readnoise = sky_nmad)
 
     #wcs = astropy.wcs.WCS(f[0].header)
