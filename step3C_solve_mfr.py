@@ -60,7 +60,8 @@ model {
 all_stan = pickle.load(open(sys.argv[1], 'rb'))
 n_iter = int(sys.argv[2])
 include_nonphoto = int(sys.argv[3])
-fitbeta = 1 #int(sys.argv[4])
+fitbeta = int(sys.argv[4])
+assert fitbeta != 0
 
 pfl_name = sys.argv[1].replace("all_stan", "fit_params").replace(".", "_it=" + str(n_iter) + "_includeNP=" + str(include_nonphoto) + "_fitbeta=" + str(fitbeta) + ".")
 assert sys.argv[1] != pfl_name

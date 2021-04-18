@@ -1,4 +1,8 @@
-import subprocess
+try:
+    from subprocess import getoutput
+except:
+    from commands import getoutput
+
 import sys
 import time
 
@@ -12,7 +16,7 @@ the_log = the_pickle.replace("all_stan", "log")
 assert the_log != the_pickle
 the_log = the_log.split(".")[0] + "_it=" + n_iter + "_includeNP=" + include_nonphoto + "_fitbeta=" + fitbeta + ".txt"
 
-pwd = subprocess.getoutput("pwd")
+pwd = getoutput("pwd")
 
 
 f = open("phot.sh", 'w')
@@ -31,7 +35,7 @@ f.write("cd " + pwd + '\n')
 f.write("python ../step3C_solve_mfr.py " + " ".join([the_pickle, n_iter, include_nonphoto, fitbeta]) + " > " + the_log)
 f.close()
 
-print(subprocess.getoutput("sbatch phot.sh"))
+print(getoutput("sbatch phot.sh"))
 
 #f = open("solve.sh", 'w')
 #f.write("cd " + pwd + '\n')
