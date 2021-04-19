@@ -1,6 +1,11 @@
 import pickle
 import numpy as np
-import pystan
+try:
+    import pystan
+except:
+    print("Weird pystan problem!")
+    import pystan
+
 import subprocess
 import sys
 from DavidsNM import save_img
@@ -137,6 +142,8 @@ print("stan_star_cov", stan_star_cov.shape)
 all_stan_data["mags"] = np.median(stan_star_samples, axis = 1)
 all_stan_data["mags_cov"] = stan_star_cov
 
+
+pickle.dump(all_stan_data, open("logs/all_stan_data_" + night_to_solve + ".pickle", 'wb'))
 
 try:
     sm, sc = pickle.load(open("stan_NP.pickle", 'rb'))
