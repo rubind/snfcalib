@@ -25,41 +25,42 @@ def make_stan_data(night_to_solve):
 
         n_obs = len(inds[0])
         print("obs found ", n_obs)
-        if n_obs > 0:
-            all_stan_data["atm_k"] += [np.median(all_pickles[pfl][2]["atm_k"])]*n_obs
-            all_stan_data["obs_mag"].extend(   -2.5*np.log10((all_pickles[pfl][0]["fluxes"][inds])/(all_pickles[pfl][0]["exptimes"][inds]))   )
-            all_stan_data["obs_dmag"].extend(   2.5/np.log(10.) * (all_pickles[pfl][0]["dfluxes"][inds])/(all_pickles[pfl][0]["fluxes"][inds])   )
-            all_stan_data["airmasses"].extend(all_pickles[pfl][0]["airmasses"][inds])
-            all_stan_data["sig_in"] += [np.median(all_pickles[pfl][2]["sig_in"])]*n_obs
-            all_stan_data["sig_out"] += [np.median(all_pickles[pfl][2]["sig_out"])]*n_obs
-            all_stan_data["out_frac"] += [np.median(all_pickles[pfl][2]["out_frac"])]*n_obs
-
-            assert len(all_pickles[pfl][0]["obj_star_inds"]) == len(all_pickles[pfl][0]["fluxes"])
-
-            print("mags", all_pickles[pfl][2]["mags"].shape)
-            print(len(set(all_pickles[pfl][0]["obj_star_inds"])))
-            assert len(all_pickles[pfl][2]["mags"][0]) == len(set(all_pickles[pfl][0]["obj_star_inds"])), str(len(all_pickles[pfl][2]["mags"][0])) + " " + str(len(set(all_pickles[pfl][0]["obj_star_inds"])))
-
-                for ind in inds[0]:
-                    star_ind = all_pickles[pfl][0]["obj_star_inds"][ind]
-                    star_key = (star_ind, pfl)
-                    if unique_stars.count(star_key) == 0:
-                        unique_stars.append(star_key)
-                        stan_star_samples.append(all_pickles[pfl][2]["mags"][:, star_ind])
-                    all_stan_data["star_inds"].append(unique_stars.index(star_key))
+        if n_obs == 0:
+            return 0
 
 
-                    this_im = all_pickles[pfl][0]["images"][ind].split("/")[-1][:14]
-                    if unique_images.count(this_im) == 0:
-                        unique_images.append(this_im)
-                    all_stan_data["im_inds"].append(unique_images.index(this_im))
+        all_stan_data["atm_k"] += [np.median(all_pickles[pfl][2]["atm_k"])]*n_obs
+        all_stan_data["obs_mag"].extend(   -2.5*np.log10((all_pickles[pfl][0]["fluxes"][inds])/(all_pickles[pfl][0]["exptimes"][inds]))   )
+        all_stan_data["obs_dmag"].extend(   2.5/np.log(10.) * (all_pickles[pfl][0]["dfluxes"][inds])/(all_pickles[pfl][0]["fluxes"][inds])   )
+        all_stan_data["airmasses"].extend(all_pickles[pfl][0]["airmasses"][inds])
+        all_stan_data["sig_in"] += [np.median(all_pickles[pfl][2]["sig_in"])]*n_obs
+        all_stan_data["sig_out"] += [np.median(all_pickles[pfl][2]["sig_out"])]*n_obs
+        all_stan_data["out_frac"] += [np.median(all_pickles[pfl][2]["out_frac"])]*n_obs
+
+        assert len(all_pickles[pfl][0]["obj_star_inds"]) == len(all_pickles[pfl][0]["fluxes"])
+        
+        print("mags", all_pickles[pfl][2]["mags"].shape)
+        print(len(set(all_pickles[pfl][0]["obj_star_inds"])))
+        assert len(all_pickles[pfl][2]["mags"][0]) == len(set(all_pickles[pfl][0]["obj_star_inds"])), str(len(all_pickles[pfl][2]["mags"][0])) + " " + str(len(set(all_pickles[pfl][0]["obj_star_inds"])))
+        
+        for ind in inds[0]:
+            star_ind = all_pickles[pfl][0]["obj_star_inds"][ind]
+            star_key = (star_ind, pfl)
+            if unique_stars.count(star_key) == 0:
+                unique_stars.append(star_key)
+                stan_star_samples.append(all_pickles[pfl][2]["mags"][:, star_ind])
+            all_stan_data["star_inds"].append(unique_stars.index(star_key))
 
 
-                    if unique_filters.count(pfl) == 0:
-                        unique_filters.append(pfl)
-                    all_stan_data["filt_inds"].append(unique_filters.index(pfl))
+            this_im = all_pickles[pfl][0]["images"][ind].split("/")[-1][:14]
+            if unique_images.count(this_im) == 0:
+                unique_images.append(this_im)
+            all_stan_data["im_inds"].append(unique_images.index(this_im))
 
 
+            if unique_filters.count(pfl) == 0:
+                unique_filters.append(pfl)
+            all_stan_data["filt_inds"].append(unique_filters.index(pfl))
 
 
 
@@ -79,7 +80,8 @@ def make_stan_data(night_to_solve):
     all_stan_data["mags_cov"] = stan_star_cov
 
 
-    pickle.dump(all_stan_data, open("logs/all_stan_data_" + night_to_solve + ".pickle", 'wb'))
+    pickle.dump((all_stan_data, unique_images), open("logs/all_stan_data_" + night_to_solve + ".pickle", 'wb'))
+    return 1
 
 
 def get_all_nights():
@@ -119,10 +121,11 @@ for nt in tqdm.tqdm(nts):
     logfl = "logs/log_" + nt + ".txt"
     #if glob.glob(globstr) == []:
     if (glob.glob(logfl) == []) or (getoutput("grep gray_zp " + logfl) == ""):
-        make_stan_data(nt)
+        nobs_gt_zero = make_stan_data(nt)
 
-        f = open("phot.sh", 'w')
-        f.write("""#!/bin/bash
+        if nobs_gt_zero:
+            f = open("phot.sh", 'w')
+            f.write("""#!/bin/bash
 #SBATCH --job-name=example
 #SBATCH --partition=shared
 #SBATCH --time=1-00:00:00 ## time format is DD-HH:MM:SS
@@ -132,11 +135,12 @@ for nt in tqdm.tqdm(nts):
 #SBATCH --error=phot-%A.err # %A - filled with jobid, where to write the stderr
 #SBATCH --output=phot-%A.out # %A - filled with jobid, wher to write the stdout
 source ~/.bash_profile
+pip install --user pystan==2.19.1.1
 """)
-        f.write("cd " + pwd + '\n')
-        f.write("python ../step3E_solve_night.py " + nt + " > " + logfl + "\n")
-        f.close()
+            f.write("cd " + pwd + '\n')
+            f.write("python ../step3E_solve_night.py " + nt + " > " + logfl + "\n")
+            f.close()
         
 
-        print(getoutput("sbatch phot.sh"), nt)
-        time.sleep(0.5)
+            print(getoutput("sbatch phot.sh"), nt)
+            time.sleep(0.5)

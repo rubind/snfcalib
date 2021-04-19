@@ -67,17 +67,23 @@ model {
 """
 
 night_to_solve = sys.argv[1]
-all_stan_data = pickle.load(open("logs/all_stan_data_" + night_to_solve + ".pickle", 'rb'))
+(all_stan_data, unique_images) = pickle.load(open("logs/all_stan_data_" + night_to_solve + ".pickle", 'rb'))
 
 try:
     sm, sc = pickle.load(open("stan_NP.pickle", 'rb'))
     if sc != stan_code:
         time_to_raise
+    fit = sm.sampling(data=all_stan_data, iter=1000, chains=4, refresh = 10)
+
 except:
     sm = pystan.StanModel(model_code=stan_code)
-    pickle.dump([sm, stan_code], open("stan_NP.pickle", 'wb'))
+    try:
+        pickle.dump([sm, stan_code], open("stan_NP.pickle", 'wb'))
+    except:
+        print("Couldn't dump!")
+    fit = sm.sampling(data=all_stan_data, iter=1000, chains=4, refresh = 10)
 
-fit = sm.sampling(data=all_stan_data, iter=1000, chains=4, refresh = 10)
+
 fit_params = fit.extract(permuted = True)
 
 print(fit)
