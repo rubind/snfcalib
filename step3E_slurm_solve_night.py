@@ -120,7 +120,8 @@ for nt in tqdm.tqdm(nts):
 
     logfl = "logs/log_" + nt + ".txt"
     #if glob.glob(globstr) == []:
-    if (glob.glob(logfl) == []) or (getoutput("grep gray_zp " + logfl) == ""):
+    print("logfl", logfl)
+    if (glob.glob(logfl) == []) or (getoutput("grep 'gray_zp ' " + logfl) == ""):
         nobs_gt_zero = make_stan_data(nt)
 
         if nobs_gt_zero:

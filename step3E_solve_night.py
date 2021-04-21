@@ -69,24 +69,41 @@ model {
 night_to_solve = sys.argv[1]
 (all_stan_data, unique_images) = pickle.load(open("logs/all_stan_data_" + night_to_solve + ".pickle", 'rb'))
 
-try:
-    sm, sc = pickle.load(open("stan_NP.pickle", 'rb'))
-    if sc != stan_code:
-        time_to_raise
-    fit = sm.sampling(data=all_stan_data, iter=1000, chains=4, refresh = 10)
+good_sampling = 0
+n_iter = 1250
 
-except:
-    sm = pystan.StanModel(model_code=stan_code)
+while good_sampling == 0:
     try:
-        pickle.dump([sm, stan_code], open("stan_NP.pickle", 'wb'))
+        sm, sc = pickle.load(open("stan_NP.pickle", 'rb'))
+        if sc != stan_code:
+            time_to_raise
+        fit = sm.sampling(data=all_stan_data, iter=n_iter, chains=4, refresh = 10)
     except:
-        print("Couldn't dump!")
-    fit = sm.sampling(data=all_stan_data, iter=1000, chains=4, refresh = 10)
+        sm = pystan.StanModel(model_code=stan_code)
+        try:
+            pickle.dump([sm, stan_code], open("stan_NP.pickle", 'wb'))
+        except:
+            print("Couldn't dump!")
+        fit = sm.sampling(data=all_stan_data, iter=n_iter, chains=4, refresh = 10)
 
+    fit_params = fit.extract(permuted = True)
 
-fit_params = fit.extract(permuted = True)
-
-print(fit)
+    strfit = str(fit)
+    
+    print(strfit)
+    
+    good_sampling = 1
+    for line in strfit.split('\n'):
+        parsed = line.split(None)
+        if len(parsed) > 3:
+            if parsed[0].count("gray_zp") > 0:
+                print("parsed ", parsed)
+                if float(parsed[-1]) > 1.02:
+                    good_sampling = 0
+                    print("bad!")
+    n_iter += 250
+    if n_iter > 5000:
+        stop_now
 
 for i in range(len(unique_images)):
     print("gray_zp", unique_images[i], np.median(fit_params["gray_zp"][:, i]), np.std(fit_params["gray_zp"][:, i]))
