@@ -30,11 +30,11 @@ plot_relative_standards_txt.py
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 
-diff gd71_stiswfcnic_002_air.ascii  GD71.ascii
+diff gd71_stiswfcnic_003_air.ascii  GD71.ascii
 
-diff g191b2b_stiswfcnic_002_air.ascii  G191B2B.ascii
+diff g191b2b_stiswfcnic_003_air.ascii  G191B2B.ascii
 
-diff gd153_stiswfcnic_002_air.ascii  GD153.ascii
+diff gd153_stiswfcnic_003_air.ascii  GD153.ascii
 
 diff feige34_stis_006_air.ascii  Feige34.ascii
 
@@ -46,9 +46,9 @@ diff gj7541a_stis_004_air.ascii  EG131.ascii
 
 diff p177d_stisnic_008_air.ascii  P177D.ascii
 
-diff p330e_stiswfcnic_002_air.ascii  P330E.ascii
+diff p330e_stiswfcnic_003_air.ascii  P330E.ascii
 
-diff lds749b_stisnic_007_air.ascii  LDS749B.ascii
+diff lds749b_stisnic_008_air.ascii  LDS749B.ascii
 
 diff hd031128_stis_005_air.ascii  HD031128.ascii
 

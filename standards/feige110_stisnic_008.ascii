@@ -1,3 +1,59 @@
+#FILE WRITTEN BY stismrg.PRO ON 21-Mar-2020 08:03:29.00
+#FILE WRITTEN BY STISREDUCE.PRO ON 21-Mar-2020 08:03:28.00
+#coadd lst for G230LB from dir=dat/:
+# odta13010
+#EPOCH: 2018.303:03:28:15-2018.303:03:28:15
+#gwidth for G230LB flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g230l
+#SYS-ERROR is the broadband ~1% SYSTEMATIC UNCERTAINTY of STIS fluxes.
+#   Bohlin(2014,PASP,126,711). BOTH THE STAT-ERR AND SYS-ERR ARE 1-SIGMA.
+#Net & Flux corr for time(2019,AJ,158,211)&CTE loss(2006,PASP,118,1455)
+#coadd lst for G430L from dir=dat/:
+# o40801010 odta13020
+#EPOCH: 1997.164:15:22:52-2018.303:03:43:21
+#gwidth for G430L flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g430l.
+#Net and Flux corr for time(2019,AJ,158,211)&CTE loss(2006,PASP,118,1455)
+#MERGE POINT = 3065.0
+#coadd lst for G750L from dir=dat/:
+# o40801020 odta13030
+#EPOCH: 1997.164:15:30:22-2018.303:03:55:55
+#gwidth for G750L flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g750l.
+#MERGE POINT = 5450.0
+#
+#
+#file written by nicreduce.pro on 20-Feb-2020 08:45:57.00
+#coadd lst and Temp(K) for feige110.g096:
+#  na5306
+#   75.15
+# Corr. for non-linearity feige110 G096 Epoch: 2008-05-21 to 2008-05-21
+#coadd lst and Temp(K) for feige110.g141:
+#  na5306
+#   75.11
+# Corr. for non-linearity feige110 G141 Epoch: 2008-05-21 to 2008-05-21
+#MERGE POINT (microns) =  1.168
+#coadd lst and Temp(K) for feige110.g206:
+#  na5306
+#   75.15
+# Corr. for non-linearity feige110 G206 Epoch: 2008-05-21 to 2008-05-21
+#MERGE POINT (microns) =  1.887
+#
+#Units: Angstroms(A) and erg s-1 cm-2 A-1
+# All wavelengths are in vacuum.
+# Written by MAKE_STIS_CALSPEC.pro  21-Mar-2020
+# Sources for this spectrum:
+#----------------   ----------------------   ----------
+#WAVELENGTH RANGE         SOURCE                FILE
+#----------------   ----------------------   ----------
+# 1148    1670       IUE                     feige110_005
+# 1670   10000       STIS                    feige110.mrg
+#10000   24999       NICMOS                  feige110.mrg
+#NICMOS flux cal per Bohlin, Riess, & de Jong 2006, NICISR 2006-002
+#CHANGES from previous version:
+#  3 New prime WDs  models (Bohlin et al 2020, in press)
+#  For details see:
+#  http://www.stsci.edu/hst/instrumentation/reference-
+#    data-for-calibration-and-tools/astronomical-
+#    catalogs/calspec
+
 1148.5999755859375    1.0379829e-11     7.400087e-13      3.1139487e-13     
 1149.800048828125     9.650443e-12      5.76114e-13       2.8951329e-13     
 1151.0                1.0101944e-11     6.9857363e-13     3.030583e-13      

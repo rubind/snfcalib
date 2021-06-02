@@ -1,3 +1,46 @@
+#FILE WRITTEN BY stismrg.PRO ON 21-Mar-2020 08:02:54.00
+#FILE WRITTEN BY STISREDUCE.PRO ON 21-Mar-2020 08:02:53.00
+#coadd lst for G230LB from dir=dat/:
+# oc3i02010
+#EPOCH: 2012.306:03:20:27-2012.306:03:20:27
+#gwidth for G230LB flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g230l
+#SYS-ERROR is the broadband ~1% SYSTEMATIC UNCERTAINTY of STIS fluxes.
+#   Bohlin(2014,PASP,126,711). BOTH THE STAT-ERR AND SYS-ERR ARE 1-SIGMA.
+#Net & Flux corr for time(2019,AJ,158,211)&CTE loss(2006,PASP,118,1455)
+#coadd lst for G430L from dir=dat/:
+# oc3i02020 oc3i02030
+#EPOCH: 2012.306:03:41:51-2012.306:03:49:18
+#gwidth for G430L flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g430l.
+#Net and Flux corr for time(2019,AJ,158,211)&CTE loss(2006,PASP,118,1455)
+#MERGE POINT = 3065.0
+#coadd lst for G750L from dir=dat/:
+# oc3i02040
+#EPOCH: 2012.306:03:54:08-2012.306:03:54:08
+#gwidth for G750L flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g750l.
+#MERGE POINT = 5450.0
+#
+#
+#
+#Units: Angstroms(A) and erg s-1 cm-2 A-1
+# All wavelengths are in vacuum.
+# Written by MAKE_STIS_CALSPEC.pro  21-Mar-2020
+# Sources for this spectrum:
+#----------------   ----------------------   ----------
+#WAVELENGTH RANGE         SOURCE                FILE
+#----------------   ----------------------   ----------
+# 1710   10070       STIS                    hd031128.mrg
+#10070  319055       Bohlin et al. 2017      BOSZ R=500 Model
+#Model Normalized to Observed Flux at 6800-7700A
+#     Bohlin, et al. 2017, AJ, 153, 234
+#Model with Teff,log g,log z,E(B-V)= 5995  3.85 -1.63 0.001
+#BOSZ model with good sampling in the IR
+#CHANGES from previous version:
+#  3 New prime WDs  models (Bohlin et al 2020, in press)
+#  For details see:
+#  http://www.stsci.edu/hst/instrumentation/reference-
+#    data-for-calibration-and-tools/astronomical-
+#    catalogs/calspec
+
 1710.57312          5.9694e-15        5.1978e-15    5.9694e-17        
 1711.94397          2.2268e-14        6.3184e-15    2.2268e-16        
 1713.314941         6.8428e-15        4.9603e-15    6.8428e-17        

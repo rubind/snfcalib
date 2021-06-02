@@ -48,4 +48,3 @@ for file in tqdm.tqdm(files):
     
     writecol(newfl, [ifn(l[inds]), f[inds]*ifnr(l[inds])])
     
-

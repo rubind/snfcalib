@@ -1,3 +1,57 @@
+#FILE WRITTEN BY stismrg.PRO ON 21-Mar-2020 08:02:15.00
+#FILE WRITTEN BY STISREDUCE.PRO ON 21-Mar-2020 08:02:15.00
+#coadd lst for G430L from dir=dat/:
+# obc403010
+#EPOCH: 2009.310:08:17:53-2009.310:08:17:53
+#gwidth for G430L flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g430l.
+#SYS-ERROR is the broadband ~1% SYSTEMATIC UNCERTAINTY of STIS fluxes.
+#   Bohlin(2014,PASP,126,711). BOTH THE STAT-ERR AND SYS-ERR ARE 1-SIGMA.
+#Net and Flux corr for time(2019,AJ,158,211)&CTE loss(2006,PASP,118,1455)
+#coadd lst for G750L from dir=dat/:
+# o49x25010 o49x26010 obc403020
+#EPOCH: 1998.045:01:07:35-2009.310:08:39:58
+#gwidth for G750L flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g750l.
+#MERGE POINT = 5450.0
+#
+#
+#file written by nicreduce.pro on 20-Feb-2020 08:46:52.00
+#coadd lst and Temp(K) for p177d.g096:
+#  n8u404  n9u213
+#   76.63   76.02
+# Corr. for non-linearity p177d G096 Epoch: 2004-06-27 to 2006-10-10
+#coadd lst and Temp(K) for p177d.g141:
+#  n8u404  n9u213
+#   76.64   75.99
+# Corr. for non-linearity p177d G141 Epoch: 2004-06-27 to 2006-10-10
+#MERGE POINT (microns) =  1.169
+#coadd lst and Temp(K) for p177d.g206:
+#  n9u213
+#   75.96
+# Corr. for non-linearity p177d G206 Epoch: 2006-10-10 to 2006-10-10
+#MERGE POINT (microns) =  1.887
+#
+#Units: Angstroms(A) and erg s-1 cm-2 A-1
+# All wavelengths are in vacuum.
+# Written by MAKE_STIS_CALSPEC.pro  21-Mar-2020
+# Sources for this spectrum:
+#----------------   ----------------------   ----------
+#WAVELENGTH RANGE         SOURCE                FILE
+#----------------   ----------------------   ----------
+# 2222    2935       FOS                     P177D_001
+# 2935   10180       STIS                    p177d.mrg
+#10180   24920       NICMOS                  p177d.mrg
+#24920  318936       Bohlin et al. 2017      BOSZ R=500 Model
+#BOSZ Model with Teff,log g,log z,E(B-V)= 5830  3.65 -0.04 0.038
+#     Bohlin, et al. 2017, AJ, 153, 234
+#Model Normalized to Observed Flux at 6800-7700A
+#NICMOS flux cal per Bohlin, Riess, & de Jong 2006, NICISR 2006-002
+#CHANGES from previous version:
+#  3 New prime WDs  models (Bohlin et al 2020, in press)
+#  For details see:
+#  http://www.stsci.edu/hst/instrumentation/reference-
+#    data-for-calibration-and-tools/astronomical-
+#    catalogs/calspec
+
 2222.300048828125     4.5989e-16        0.0           1.3796699e-17     
 2222.800048828125     4.9526e-16        0.0           1.48578e-17       
 2223.300048828125     5.9197e-16        0.0           1.77591e-17       

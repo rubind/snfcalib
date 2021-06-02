@@ -1,3 +1,43 @@
+#FILE WRITTEN BY stismrg.PRO ON 21-Mar-2020 08:03:05.00
+#FILE WRITTEN BY STISREDUCE.PRO ON 21-Mar-2020 08:03:04.00
+#coadd lst for G230LB from dir=dat/:
+# oc3i13010
+#EPOCH: 2012.277:22:21:13-2012.277:22:21:13
+#gwidth for G230LB flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g230l
+#SYS-ERROR is the broadband ~1% SYSTEMATIC UNCERTAINTY of STIS fluxes.
+#   Bohlin(2014,PASP,126,711). BOTH THE STAT-ERR AND SYS-ERR ARE 1-SIGMA.
+#Net & Flux corr for time(2019,AJ,158,211)&CTE loss(2006,PASP,118,1455)
+#coadd lst for G430L from dir=dat/:
+# oc3i13020
+#EPOCH: 2012.277:22:42:15-2012.277:22:42:15
+#gwidth for G430L flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g430l.
+#Net and Flux corr for time(2019,AJ,158,211)&CTE loss(2006,PASP,118,1455)
+#MERGE POINT = 3065.0
+#coadd lst for G750L from dir=dat/:
+# oc3i13030
+#EPOCH: 2012.277:22:52:09-2012.277:22:52:09
+#gwidth for G750L flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g750l.
+#MERGE POINT = 5450.0
+#
+#
+#
+#Units: Angstroms(A) and erg s-1 cm-2 A-1
+# All wavelengths are in vacuum.
+# Written by MAKE_STIS_CALSPEC.pro  21-Mar-2020
+# Sources for this spectrum:
+#----------------   ----------------------   ----------
+#WAVELENGTH RANGE         SOURCE                FILE
+#----------------   ----------------------   ----------
+# 1711   10115       STIS                    GJ7541A.MRG
+#10115  400000       Koester Special Model   EG131_RB.dk
+#Normalized to Obs. Flux at 7000-8000A
+#CHANGES from previous version:
+#  3 New prime WDs  models (Bohlin et al 2020, in press)
+#  For details see:
+#  http://www.stsci.edu/hst/instrumentation/reference-
+#    data-for-calibration-and-tools/astronomical-
+#    catalogs/calspec
+
 1711.069702     1.1181e-13        7.2312e-15    1.1181e-15        
 1712.44043      1.0057e-13        5.4926e-15    1.0057e-15        
 1713.811157     9.8168e-14        5.9784e-15    9.8168e-16        

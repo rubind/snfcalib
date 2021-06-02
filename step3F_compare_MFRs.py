@@ -7,6 +7,8 @@ import pickle
 def NMAD(vals):
     return 1.4826*np.median(np.abs(vals - np.median(vals)))
 
+def worse_than(vals):
+    return np.sum(np.abs(vals) > 0.1)/float(len(vals))
 
 def compare_two(fls1, MFRs1, fls2, MFRs2, nt):
     inds1 = []
@@ -37,10 +39,13 @@ def compare_two(fls1, MFRs1, fls2, MFRs2, nt):
 
         inds = np.where(np.abs(matches) > 0.1)[0]
         if len(inds) > 0:
-            print("bad ", [fls_in_order[ind] for ind in inds])
+            print("bad 0.1 ", [fls_in_order[ind] for ind in inds])
         inds = np.where(np.abs(matches) > 0.25)[0]
         if len(inds) > 0:
-            print("very bad ", [fls_in_order[ind] for ind in inds])
+            print("very bad 0.25 ", [fls_in_order[ind] for ind in inds])
+        inds = np.where(np.abs(matches) > 1)[0]
+        if len(inds) > 0:
+            print("extremely bad 1.0 ", [fls_in_order[ind] for ind in inds])
         return matches
     else:
         return []
@@ -113,6 +118,20 @@ my_fls, my_MFRs = filter_dup(my_fls, my_MFRs)
 [pipefls, airmass, NA, NA, pipedmag] = readcol("/home/aldering/Cosmo_Analysis/BLACKSTONE/MFRvals.txt", 'af,ff,f')
 pipefls, pipedmag = filter_dup(pipefls, pipedmag)
 
+my_count = 0
+pipe_count = 0
+
+for fl in list(np.sort(np.unique(my_fls + pipefls))):
+    if pipefls.count(fl) < 1:
+        print("mine but not pipe ", fl)
+        my_count += 1
+    if my_fls.count(fl) < 1:
+        print("pipe but not mine ", fl)
+        pipe_count += 1
+
+print("my_count", my_count)
+print("pipe_count", pipe_count)
+
 
 (stan_data, aux_info, fit_params) = pickle.load(open("../non_photo_cal_gray/fit_params_4000_NP=1.pickle", 'rb'))
 
@@ -162,13 +181,13 @@ for nt in np.unique([item[:6] for item in my_fls]):
 
 print("All pairwise matches:")
 
-print("my_vs_alpha entries: %i NMAD: %.4f RMS: %.4f" % (len(my_vs_alpha), NMAD(my_vs_alpha), np.std(my_vs_alpha, ddof=1)))
-print("pipe_vs_alpha entries: %i NMAD: %.4f RMS: %.4f" % (len(pipe_vs_alpha), NMAD(pipe_vs_alpha), np.std(pipe_vs_alpha, ddof=1)))
-print("my_vs_pipe entries: %i NMAD: %.4f RMS: %.4f" %(len(my_vs_pipe), NMAD(my_vs_pipe), np.std(my_vs_pipe, ddof=1)))
+print("my_vs_alpha entries: %i NMAD: %.4f RMS: %.4f >0.1: %.3f" % (len(my_vs_alpha), NMAD(my_vs_alpha), np.std(my_vs_alpha, ddof=1), worse_than(my_vs_alpha)))
+print("pipe_vs_alpha entries: %i NMAD: %.4f RMS: %.4f >0.1: %.3f" % (len(pipe_vs_alpha), NMAD(pipe_vs_alpha), np.std(pipe_vs_alpha, ddof=1), worse_than(pipe_vs_alpha)))
+print("my_vs_pipe entries: %i NMAD: %.4f RMS: %.4f >0.1: %.3f" %(len(my_vs_pipe), NMAD(my_vs_pipe), np.std(my_vs_pipe, ddof=1), worse_than(my_vs_pipe)))
 
 print("All triplets:")
 
-print("my_vs_alpha entries: %i NMAD: %.4f RMS: %.4f" % (len(matches12), NMAD(matches12), np.std(matches12, ddof=1)))
-print("pipe_vs_alpha entries: %i NMAD: %.4f RMS: %.4f" % (len(matches23), NMAD(matches23), np.std(matches23, ddof=1)))
-print("my_vs_pipe entries: %i NMAD: %.4f RMS: %.4f" %(len(matches13), NMAD(matches13), np.std(matches13, ddof=1)))
+print("my_vs_alpha entries: %i NMAD: %.4f RMS: %.4f >0.1: %.3f" % (len(matches12), NMAD(matches12), np.std(matches12, ddof=1), worse_than(matches12)))
+print("pipe_vs_alpha entries: %i NMAD: %.4f RMS: %.4f >0.1: %.3f" % (len(matches23), NMAD(matches23), np.std(matches23, ddof=1), worse_than(matches23)))
+print("my_vs_pipe entries: %i NMAD: %.4f RMS: %.4f >0.1: %.3f" %(len(matches13), NMAD(matches13), np.std(matches13, ddof=1), worse_than(matches13)))
 

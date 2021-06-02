@@ -1,3 +1,48 @@
+#FILE WRITTEN BY stismrg.PRO ON 21-Mar-2020 08:03:42.00
+#FILE WRITTEN BY STISREDUCE.PRO ON 21-Mar-2020 08:03:41.00
+#coadd lst for G230LB from dir=dat/:
+# odta15010 odta15020
+#EPOCH: 2019.043:13:51:08-2019.043:14:00:22
+#gwidth for G230LB flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g230l
+#SYS-ERROR is the broadband ~1% SYSTEMATIC UNCERTAINTY of STIS fluxes.
+#   Bohlin(2014,PASP,126,711). BOTH THE STAT-ERR AND SYS-ERR ARE 1-SIGMA.
+#Net & Flux corr for time(2019,AJ,158,211)&CTE loss(2006,PASP,118,1455)
+#coadd lst for G430L from dir=dat/:
+# odta15030 odta15040
+#EPOCH: 2019.043:14:13:50-2019.043:14:21:12
+#gwidth for G430L flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g430l.
+#Net and Flux corr for time(2019,AJ,158,211)&CTE loss(2006,PASP,118,1455)
+#MERGE POINT = 3065.0
+#coadd lst for G750L from dir=dat/:
+# o49x13010 o49x13020 o49x13030 o49x13040 o49x14010 o49x14020 o49x14030
+# o49x14040 odta15050
+#EPOCH: 1998.053:08:38:29-2019.043:14:26:24
+#gwidth for G750L flux cal=11 w/ /Users/bohlin/stisidl/scal/sens11_g750l.
+#MERGE POINT = 5450.0
+#
+#
+#
+#Units: Angstroms(A) and erg s-1 cm-2 A-1
+# All wavelengths are in vacuum.
+# Written by MAKE_STIS_CALSPEC.pro  21-Mar-2020
+# Sources for this spectrum:
+#----------------   ----------------------   ----------
+#WAVELENGTH RANGE         SOURCE                FILE
+#----------------   ----------------------   ----------
+# 1148    1680       IUE                     HD93521_005
+# 1680   10120       STIS                    hd93521.mrg
+#10120  318921       Bohlin et al. 2017      BOSZ R=500 Model
+#Model Normalized to Observed Flux at 6800-7700A
+#     Bohlin, et al. 2017, AJ, 153, 234
+#Model with Teff,log g,log z,E(B-V)=25660  3.10  0.04 0.000
+#BOSZ model with good sampling in the IR
+#CHANGES from previous version:
+#  3 New prime WDs  models (Bohlin et al 2020, in press)
+#  For details see:
+#  http://www.stsci.edu/hst/instrumentation/reference-
+#    data-for-calibration-and-tools/astronomical-
+#    catalogs/calspec
+
 1148.5999755859375    3.3815375e-10     1.853181e-11      9.872837e-12      
 1149.800048828125     3.3551312e-10     1.5379089e-11     9.795741e-12      
 1151.0                3.23002e-10       1.2370091e-11     9.430462e-12      
