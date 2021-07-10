@@ -52,7 +52,7 @@ for standard in standards:
     f.close()
 
     for fl in ["bad_fits_files.txt", "cuts_to_apply.txt"]:
-        do_it("cp filt_iter=3_more_CALSPEC_9-19_not_blinded_fundoffset_average40/" + fl + " " + wd)
+        do_it("cp " + orig_dir + "/" + fl + " " + wd)
     f_all.write("cd " + pwd + "/" + wd + '\n')
     f_all.write("python ../calib.py paramfile.txt > log_read.txt \n")
 f_all.close()

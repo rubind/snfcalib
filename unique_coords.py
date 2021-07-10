@@ -11,7 +11,7 @@ for fl in tqdm.tqdm(glob.glob("filtered_extractions/Gregs_set/03-03/*/*/*")):
 
     SNR = f[0].data/np.sqrt(f[1].data)
 
-    if all(SNR > 10):
+    if np.median(SNR) > 20:
         RA = f[0].header["RA"]
         Dec = f[0].header["DEC"]
         obj = f[0].header["OBJECT"]

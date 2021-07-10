@@ -20,6 +20,7 @@ filts = [[3300,4102],
 
 max_lim = 0.02
 
+
 all_standards = []
 
 for path in sys.argv[1:]:
@@ -28,6 +29,7 @@ for path in sys.argv[1:]:
 
 all_standards = np.sort(np.unique(all_standards))
 
+n_plots = len(all_standards) + len(filts) + len(filts) - 1
 
 plt.figure(figsize = (10, len(all_standards)*4))
 
@@ -36,7 +38,7 @@ all_offsets = [[] for filt in filts]
 for path, color in zip(sys.argv[1:], ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"]):
 
     for i in range(len(all_standards)):
-        plt.subplot(len(all_standards) + len(filts), 1, i+1)
+        plt.subplot(n_plots, 1, i+1)
 
         print(path)
         [x, y, dy] = readcol(path + "/standards_txt/" + all_standards[i] + ".txt", 'fff')
@@ -74,17 +76,21 @@ for path, color in zip(sys.argv[1:], ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728"
 
 
 for i in range(len(all_standards)):
-    plt.subplot(len(all_standards) + len(filts), 1, i+1)
+    plt.subplot(n_plots, 1, i+1)
     plt.ylim(-max_lim, max_lim)
 
 
 for j in range(len(filts)):
-    plt.subplot(len(all_standards) + len(filts), 1, len(all_standards)+1+j)
+    plt.subplot(n_plots, 1, len(all_standards)+1+j)
     plt.hist(all_offsets[j])
     plt.title("UBVRI"[j] + " Median %.4f Mean %.4f NMAD %.4f" % (np.median(all_offsets[j]), np.mean(all_offsets[j]), get_NMAD(all_offsets[j])))
 
 
-
+for j in range(len(filts) - 1):
+    plt.subplot(n_plots, 1, len(all_standards)+1+j + len(filts))
+    color_offsets = np.array(all_offsets[j]) - np.array(all_offsets[j+1])
+    plt.hist(color_offsets)
+    plt.title("UBVRI"[j] + "-" + "UBVRI"[j+1] + " Median %.4f Mean %.4f NMAD %.4f" % (np.median(color_offsets), np.mean(color_offsets), get_NMAD(color_offsets)))
 
 plt.tight_layout()
 plt.savefig("compare_runs.pdf", bbox_inches = 'tight')
