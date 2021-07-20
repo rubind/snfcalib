@@ -22,7 +22,18 @@ for fl in tqdm.tqdm(glob.glob("filtered_extractions/Gregs_set/03-03/*/*/*")):
                 if Dec[:4] == all_RA_Dec_obj[i][1][:4]:
                     found = 1
         if found == 0:
-            all_RA_Dec_obj.append([RA, Dec, obj])
+            parsed = [float(item) for item in RA.split(":")]
+            RAdeg = (360./24.)*(parsed[0] + parsed[1]/60. + parsed[2]/3600.)
+
+            parsed = [float(item) for item in Dec.split(":")]
+            Decdeg = np.abs(parsed[0]) + parsed[1]/60. + parsed[2]/3600.
+            if Dec.count("-"):
+                the_sign = -1.
+            else:
+                the_sign = 1.
+            Decdeg *= the_sign
+
+            all_RA_Dec_obj.append([RA, Dec, obj, str(RAdeg), str(Decdeg)])
 
     f.close()
 
