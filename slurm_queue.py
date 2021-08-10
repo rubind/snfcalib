@@ -7,6 +7,11 @@ import time
 import sys
 import glob
 import random
+try:
+    from tqdm import tqdm
+except:
+    def tqdm(vals):
+        return vals
 
 
 
@@ -31,7 +36,7 @@ random.shuffle(all_waves)
 
 print("all_waves", all_waves)
 
-for ind in all_waves:
+for ind in tqdm(all_waves):
 
     logfl = "log_%04i_*.txt" % (ind)
 
@@ -51,8 +56,8 @@ for ind in all_waves:
 #SBATCH --output=example-%A.out # %A - filled with jobid, wher to write the stdout
 source ~/.bash_profile
 cd """ + pwd + """
-python ../calib_mono.py --ind %i --uncmod 2 --fitflat 1 --fitnight 0 --fitseeing 0 --fitsflux 0 --fitxy 0 --fitdxdy 0 --lightpickles 0 --applyshutter 0 --lognotlinearflux 1 --fitE0 0 --atmlim -0.2 --dumpstandata 1  --fitfundoffsets %s  --averagenotindex %i --fitsecondorder 0 --iter 3000 --suff '_%s' > log_%04i_%s.txt
-""" % (ind, fitfundoffsets, averagenotindex, suffix, ind, suffix))
+python ../calib_mono.py --ind %i --uncmod 2 --fitflat 1 --fitnight 0 --fitseeing 0 --fitsflux 0 --fitxy 0 --fitdxdy 0 --lightpickles 0 --applyshutter 0 --lognotlinearflux 1 --fitE0 0 --atmlim -0.2 --dumpstandata 1  --fitfundoffsets %s  --averagenotindex %i --fitsecondorder 0 --iter %i --suff '_%s' > log_%04i_%s.txt
+""" % (ind, fitfundoffsets, averagenotindex, 3000 + 1000*(len(suffixes) > 3)suffix, ind, suffix))
             f.close()
         
         
