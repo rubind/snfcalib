@@ -40,7 +40,7 @@ for ind in tqdm(all_waves):
 
     logfl = "log_%04i_*.txt" % (ind)
 
-    if glob.glob(logfl) == []:
+    if glob.glob(logfl) == [] and glob.glob("log_%04i.txt" % ind) == []:
 
         for suffix in suffixes:
             this_file = "cal.sh"
