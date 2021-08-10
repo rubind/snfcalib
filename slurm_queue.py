@@ -57,7 +57,7 @@ for ind in tqdm(all_waves):
 source ~/.bash_profile
 cd """ + pwd + """
 python ../calib_mono.py --ind %i --uncmod 2 --fitflat 1 --fitnight 0 --fitseeing 0 --fitsflux 0 --fitxy 0 --fitdxdy 0 --lightpickles 0 --applyshutter 0 --lognotlinearflux 1 --fitE0 0 --atmlim -0.2 --dumpstandata 1  --fitfundoffsets %s  --averagenotindex %i --fitsecondorder 0 --iter %i --suff '_%s' > log_%04i_%s.txt
-""" % (ind, fitfundoffsets, averagenotindex, 3000 + 1000*(len(suffixes) > 3)suffix, ind, suffix))
+""" % (ind, fitfundoffsets, averagenotindex, 3000 + 1000*(len(suffixes) > 3), suffix, ind, suffix))
             f.close()
         
         
