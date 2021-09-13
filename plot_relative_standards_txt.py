@@ -33,7 +33,12 @@ n_plots = len(all_standards) + len(filts) + len(filts) - 1
 
 plt.figure(figsize = (10, len(all_standards)*4))
 
+[NA, NA, star_for_exp, NA, NA, exp_for_star] = readcol("all_RA_Dec_obj.txt", 'aa,a,ff,f')
+
 all_offsets = [[] for filt in filts]
+all_short_offsets = [[] for filt in filts]
+all_long_offsets = [[] for filt in filts]
+
 
 for path, color in zip(sys.argv[1:], ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"]):
 
@@ -62,7 +67,15 @@ for path, color in zip(sys.argv[1:], ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728"
                 for j in range(len(filts)):
                     xvals = np.arange(filts[j][0], filts[j][1] + 0.1, 1.)
                     all_offsets[j].append(np.mean(mag_fn(xvals)))
+
+                    ind = star_for_exp.index(all_standards[i])
+                    if exp_for_star[ind] < 12:
+                        all_short_offsets[j].append(np.mean(mag_fn(xvals)))
+                    else:
+                        all_long_offsets[j].append(np.mean(mag_fn(xvals)))
                 
+                    
+
 
             plt.title(all_standards[i], size = 10)
             plt.axhline(0)
@@ -83,7 +96,8 @@ for i in range(len(all_standards)):
 for j in range(len(filts)):
     plt.subplot(n_plots, 1, len(all_standards)+1+j)
     plt.hist(all_offsets[j])
-    plt.title("UBVRI"[j] + " Median %.4f Mean %.4f NMAD %.4f" % (np.median(all_offsets[j]), np.mean(all_offsets[j]), get_NMAD(all_offsets[j])))
+    plt.title("UBVRI"[j] + " Median %.4f Mean %.4f NMAD %.4f\nLong: Median %.4f Mean %.4f NMAD %.4f RMS %.4f" % (np.median(all_offsets[j]), np.mean(all_offsets[j]), get_NMAD(all_offsets[j]),
+                                                                                                                 np.median(all_long_offsets[j]), np.mean(all_long_offsets[j]), get_NMAD(all_long_offsets[j]), np.std(all_long_offsets[j], ddof=1)))
 
 
 for j in range(len(filts) - 1):

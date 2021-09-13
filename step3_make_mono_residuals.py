@@ -10,6 +10,7 @@ import matplotlib.pyplot as plt
 from sklearn.covariance import MinCovDet
 import time
 import subprocess
+from FileRead import writecol
 
 def get_valid_NMAD(vals):
     inds = np.where(1 - np.isnan(vals) - np.isinf(vals))
@@ -155,6 +156,7 @@ plt.subplot(1,2,1)
 plt.plot(all_waves, 1000*sigmas[:,0], "--", label = "$\sigma_{\mathrm{in}}^{\mathrm{short}}$")
 plt.plot(all_waves, 1000*sigmas[:,1], label = "$\sigma_{\mathrm{in}}^{\mathrm{long}}$")
 
+plt.axvspan(5098,5150,color='c',alpha=0.2,label='SNIFS dichroic crossover')
 
 
 plt.subplot(1,2,1)
@@ -167,6 +169,8 @@ plt.ylabel("Repeatability Floor (millimag)")
 
 plt.subplot(1,2,2)
 plt.xlim(3300., 9400.)
+plt.axvspan(5098,5150,color='c',alpha=0.2,label='SNIFS dichroic crossover')
+
 plt.ylim(0, plt.ylim()[1])
 plt.legend(loc = 'best')
 plt.xlabel("Wavelength ($\AA$)")
@@ -225,8 +229,14 @@ colors = 'rgb'
 for i in range(3):
     plt.plot(all_waves, 1000*evecs[i]*np.sqrt(evals[i]), ["-", "--", ":"][i], label = "Normalized Eigenvector %i\nFraction Variance: %.3f" % (i+1, evals[i]/sum(evals)), color = colors[i])
     plt.axhline(0, color = 'k')
+plt.axvspan(5098,5150,color='c',alpha=0.2,label='SNIFS dichroic crossover')
+
 plt.legend(loc = 'best')
 plt.xlabel("Wavelength ($\AA$)")
 plt.ylabel("Normalized Eigenvector (millimagnitudes)")
 plt.savefig("three_evecs.pdf", bbox_inches = 'tight')
 plt.close()
+
+print("all_waves", all_waves)
+writecol("eigenvectors.txt", [all_waves] + [1000*evecs[i]*np.sqrt(evals[i]) for i in range(3)])
+

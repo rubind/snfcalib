@@ -4,6 +4,7 @@ from astropy.io import fits
 import numpy as np
 
 all_RA_Dec_obj = []
+all_obj_exptime = []
 
 for fl in tqdm.tqdm(glob.glob("filtered_extractions/Gregs_set/03-03/*/*/*")):
     
@@ -15,6 +16,7 @@ for fl in tqdm.tqdm(glob.glob("filtered_extractions/Gregs_set/03-03/*/*/*")):
         RA = f[0].header["RA"]
         Dec = f[0].header["DEC"]
         obj = f[0].header["OBJECT"]
+        all_obj_exptime.append([f[0].header["OBJECT"], f[0].header["EFFTIME"]])
         
         found = 0
         for i in range(len(all_RA_Dec_obj)):
@@ -37,7 +39,12 @@ for fl in tqdm.tqdm(glob.glob("filtered_extractions/Gregs_set/03-03/*/*/*")):
 
     f.close()
 
+all_obj_exptime = np.array(all_obj_exptime)
+
+
 f = open("all_RA_Dec_obj.txt", 'w')
 for item in all_RA_Dec_obj:
-    f.write("\t".join(item) + '\n')
+    inds = np.where(all_obj_exptime[:,0] == item[2])
+    median_exp = np.median(np.array(all_obj_exptime[:,1][inds], dtype=np.float64))
+    f.write("\t".join(item) + '\t' + str(median_exp) + '\n')
 f.close()
