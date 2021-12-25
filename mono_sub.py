@@ -95,21 +95,22 @@ def check_bad():
 
                 subprocess.getoutput("rm " + associated_pickle)
 
+print("python ../mono_sub.py 1 20 --uncmod 2 --fitflat 1 --fitnight 0 --fitseeing 0 --fitsflux 0 --fitxy 0 --fitdxdy 0 --lightpickles 0 --applyshutter 0 --lognotlinearflux 1 --fitE0 0 --atmlim -0.2 --dumpstandata 1  --fitfundoffsets 1  --averagenotindex 0 --fitsecondorder 0")
 
 rounds_done = 0
 anything_to_do = 1
 identstr = "%02i" % random.randint(100)
-n_iter = 2000
+n_iter = 4000
 scale_jobs = float(sys.argv[1])
 print("sys.argv", sys.argv)
 del sys.argv[1]
 print("sys.argv", sys.argv)
 
 
-nodes = {"compute-0-0": int(around(2*scale_jobs)),
+nodes = {#"compute-0-0": int(around(2*scale_jobs)),
     "compute-0-1": int(around(2*scale_jobs)),
-    #"compute-0-2": int(around(2*scale_jobs)),
-    #"compute-2-1": int(around(8*scale_jobs)),
+    "compute-0-2": int(around(2*scale_jobs)),
+    "compute-2-1": int(around(8*scale_jobs)),
     "compute-2-2": int(around(4*scale_jobs))
     }
 
@@ -134,7 +135,7 @@ print("Done with sampling!")
 f = open("plot.sh", 'w')
 
 f.write("""cd """ + subprocess.getoutput("pwd") + """
-~/anaconda2/bin/python ../plot_mono_resid.py 1 %i > log_resid.txt""" % int(sys.argv[1]))
+python ../plot_mono_resid.py 1 %i > log_resid.txt""" % int(sys.argv[1]))
 f.close()
 
 print("Don't forget to clean up any duplicate runs!")
