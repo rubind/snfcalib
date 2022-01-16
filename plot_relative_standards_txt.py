@@ -96,8 +96,10 @@ for i in range(len(all_standards)):
 for j in range(len(filts)):
     plt.subplot(n_plots, 1, len(all_standards)+1+j)
     plt.hist(all_offsets[j])
-    plt.title("UBVRI"[j] + " Median %.4f Mean %.4f NMAD %.4f\nLong: Median %.4f Mean %.4f NMAD %.4f RMS %.4f" % (np.median(all_offsets[j]), np.mean(all_offsets[j]), get_NMAD(all_offsets[j]),
-                                                                                                                 np.median(all_long_offsets[j]), np.mean(all_long_offsets[j]), get_NMAD(all_long_offsets[j]), np.std(all_long_offsets[j], ddof=1)))
+    plt.title("UBVRI"[j] + " Median %.4f Mean %.4f NMAD %.4f\nLong: Median %.4f Mean %.4f NMAD %.4f RMS %.4f\nAbs Max All %.4f" % (np.median(all_offsets[j]), np.mean(all_offsets[j]), get_NMAD(all_offsets[j]),
+                                                                                                                              np.median(all_long_offsets[j]), np.mean(all_long_offsets[j]), get_NMAD(all_long_offsets[j]), np.std(all_long_offsets[j], ddof=1),
+                                                                                                                              np.max(np.abs(all_offsets[j]))
+                                                                                                                              ))
 
 
 for j in range(len(filts) - 1):

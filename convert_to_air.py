@@ -8,6 +8,8 @@ import glob
 import sys
 import tqdm
 
+#20 C from this website: https://emtoolbox.nist.gov/Wavelength/ciddor.asp
+
 vacuum_to_air = array([[3000, 10.*299.914164],
                        [3500, 10.*349.901739],
                        [4000, 10.*399.889025],

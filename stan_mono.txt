@@ -84,7 +84,8 @@ parameters {
 
     vector [n_night] est_calibs;
     vector [n_night] d_calib_d_JD;
-    real <lower = 0, upper = 0.1> sigma_d_calib_d_JD;
+    real <lower = -0.2, upper = 0.2> d_calib_d_JD_0;
+    real <lower = 0.001, upper = 0.2> sigma_d_calib_d_JD;
 
     vector <lower = atmlim> [n_night] atm_k;
     vector [n_season] atm_k_0;
@@ -343,8 +344,10 @@ model {
     if (fit_for_night_slope == 0) {
         d_calib_d_JD ~ normal(0, 1);
     } else {
-        d_calib_d_JD ~ normal(0, sigma_d_calib_d_JD);
+        d_calib_d_JD ~ normal(d_calib_d_JD_0, sigma_d_calib_d_JD);
     }
+    d_calib_d_JD_0 ~ normal(0, 0.1);
+    sigma_d_calib_d_JD ~ normal(0, 0.1);
 
     second_order_model ~ normal(0, 0.1);
 }

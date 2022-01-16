@@ -89,6 +89,24 @@ print(long_exp, len(long_exp))
 assert len(long_exp) == len(all_resids[0])
 
 
+
+outl_correlation = np.zeros([len(all_resids)]*2, dtype=np.float64)
+for i in tqdm.trange(len(all_resids)):
+    for j in range(len(all_resids)):
+        outl_inds = np.where((1 - np.isnan(all_resids[i]))
+                             *(1 - np.isinf(all_resids[i]))
+                             *(np.abs(all_resids[i]) > 0.1))[0]
+
+        bad_count = 0.
+        for ind in outl_inds:
+            if np.abs(all_resids[j, ind]) > 0.1:
+                bad_count += 1.
+            assert np.abs(all_resids[i, ind]) > 0.1
+        outl_correlation[i,j] = bad_count/len(outl_inds)
+save_img(outl_correlation, "outl_correlation.fits")
+
+
+
 plt.figure(figsize = (12, 4))
 
 """
@@ -112,6 +130,9 @@ plt.ylabel("Outlier Fraction")
 plt.xlim(3300., 9400.)
 plt.ylim(0, plt.ylim()[1])
 """
+
+
+
 
 
 for include_long_exp in [0,1]:
