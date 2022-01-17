@@ -19,17 +19,18 @@ pwd = getoutput("pwd")
 
 suffixes = sys.argv[1]
 fitfundoffsets = sys.argv[2]
-averagenotindex = int(sys.argv[3])
+averagenotindex = int(sys.argv[3]) # 0 for no averaging
+fit_night_slope = sys.argv[4]
 
 
 
-if len(sys.argv) == 4:
+if len(sys.argv) == 5:
     all_waves = list(range(0, 2351))
     if averagenotindex > 0:
         all_waves = all_waves[::averagenotindex]
 
 else:
-    all_waves = list(set([int(item) for item in sys.argv[4:]]))
+    all_waves = list(set([int(item) for item in sys.argv[5:]]))
 
 
 random.shuffle(all_waves)
@@ -56,8 +57,8 @@ for ind in tqdm(all_waves):
 #SBATCH --output=example-%A.out # %A - filled with jobid, wher to write the stdout
 source ~/.bash_profile
 cd """ + pwd + """
-python ../calib_mono.py --ind %i --uncmod 2 --fitflat 1 --fitnight 0 --fitseeing 0 --fitsflux 0 --fitxy 0 --fitdxdy 0 --lightpickles 0 --applyshutter 0 --lognotlinearflux 1 --fitE0 0 --atmlim -0.2 --dumpstandata 1  --fitfundoffsets %s  --averagenotindex %i --fitsecondorder 0 --iter %i --suff '_%s' > log_%04i_%s.txt
-""" % (ind, fitfundoffsets, averagenotindex, 4000 + 1000*(len(suffixes) > 3), suffix, ind, suffix))
+python ../calib_mono.py --ind %i --uncmod 2 --fitflat 1 --fitnight %s --fitseeing 0 --fitsflux 0 --fitxy 0 --fitdxdy 0 --lightpickles 0 --applyshutter 0 --lognotlinearflux 1 --fitE0 0 --atmlim -0.2 --dumpstandata 1  --fitfundoffsets %s  --averagenotindex %i --fitsecondorder 0 --iter %i --suff '_%s' > log_%04i_%s.txt
+""" % (ind, fit_night_slope, fitfundoffsets, averagenotindex, 4000 + 1000*(len(suffixes) > 3), suffix, ind, suffix))
             f.close()
         
         
