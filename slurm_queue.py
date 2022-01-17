@@ -24,13 +24,13 @@ fit_night_slope = sys.argv[4]
 
 
 
-if len(sys.argv) == 4:
+if len(sys.argv) == 5:
     all_waves = list(range(0, 2351))
     if averagenotindex > 0:
         all_waves = all_waves[::averagenotindex]
 
 else:
-    all_waves = list(set([int(item) for item in sys.argv[4:]]))
+    all_waves = list(set([int(item) for item in sys.argv[5:]]))
 
 
 random.shuffle(all_waves)
