@@ -3,17 +3,17 @@ from matplotlib import use
 use("PDF")
 import matplotlib.pyplot as plt
 import sys
-import cPickle as pickle
+import pickle as pickle
 from scipy.stats import gaussian_kde, scoreatpercentile
 from scipy.interpolate import interp1d
 from FileRead import readcol, writecol
 from DavidsNM import save_img
 import matplotlib.patches as patches
 from matplotlib.backends.backend_pdf import PdfPages
-import commands
+import subprocess
 import glob
 import time
-import pyfits
+from astropy.io import fits as pyfits
 import sys
 import multiprocessing as mp
 from calib_functions import get_xy_lambda, isNone
@@ -44,7 +44,7 @@ def rand_to_add(binx, the_bins):
         assert match < 2
         if match == 0:
             vals_to_add.append(0.)
-            print "Something weird happened"
+            print("Something weird happened")
 
     return array(vals_to_add)
 
@@ -92,7 +92,7 @@ def str_to_HA(thestr):
     return thesign*15.*(float(parsed[0]) + float(parsed[1])/60. + float(parsed[1])/3600.)
 
 def read_pickle(pfl):
-    print "Loading ", pfl
+    print("Loading ", pfl)
     fit_results = pickle.load(open(pfl, "rb" ) )
 
     summary = {}
@@ -164,11 +164,11 @@ else:
     lmin = -1000
     lmax = 1000000
 
-print "lmin, lmax", lmin, lmax
+print("lmin, lmax", lmin, lmax)
 
 plot_resid_waves = [0, 720, 760, 780, 2040]
 
-print "Loading save.pickle..."
+print("Loading save.pickle...")
 (stan_data, settings, aux_info) = pickle.load(open( "save.pickle", "rb" ) )
 
 
@@ -176,18 +176,18 @@ good_observations = array(stan_data["good_observations"])
 
 
 for key in stan_data:
-    print "stan_data", key,
+    print("stan_data", key, end=' ')
     try:
-        print stan_data[key].shape
+        print(stan_data[key].shape)
     except:
 
-        print
+        print()
 for key in aux_info:
-    print "aux_info", key,
+    print("aux_info", key, end=' ')
     try:
-        print array(aux_info[key]).shape
+        print(array(aux_info[key]).shape)
     except:
-        print
+        print()
 
 
 aux_info["HA"] = [str_to_HA(item) for item in aux_info["HA"]]
@@ -200,9 +200,9 @@ waves = array([float(item.split("wv=")[-1].split(".txt")[0]) for item in mono_pi
 pickle_inds = [int(item.split("_")[-2]) for item in mono_pickles]
 
 
-print waves
+print(waves)
 
-label_inds = list(around(linspace(0, nwave - 1, 5.)))
+label_inds = list(around(linspace(0, nwave - 1, 5)))
 
 scaled_waves = (waves - waves.min())/(waves.max() - waves.min())
 
@@ -215,26 +215,26 @@ all_wave_data = array(stan_data["obs_fluxes"])[:,::skip]
 all_wave_unc = array(stan_data["obs_errs"])[:,::skip]
 
 
-print all_wave_data.shape
+print(all_wave_data.shape)
 
 thread_count = 12
 pool = mp.Pool(processes = thread_count)
 
 
 if reread:
-    print "Reading using %i threads..." % thread_count
+    print("Reading using %i threads..." % thread_count)
 
     combined = pool.map(read_pickle, mono_pickles)
-    print "combined[0]", combined[0]
+    print("combined[0]", combined[0])
     
     for key in combined[0]:
-        print key, combined[0][key].shape
+        print(key, combined[0][key].shape)
 
     combined_merged = {}
     for i in range(len(combined)):
         for key in combined[0]:
             is_1D = len(combined[i][key].shape) == 1
-            if combined_merged.has_key(key):
+            if key in combined_merged:
                 combined_merged[key] = concatenate((combined_merged[key], [combined[i][key]]))
             else:
                 combined_merged[key] = [combined[i][key]]
@@ -242,7 +242,7 @@ if reread:
     
 
     for key in combined_merged:
-        print key, combined_merged[key].shape
+        print(key, combined_merged[key].shape)
     
     pickle.dump(combined_merged, open("combined_merged.pickle", 'wb'))
 else:
@@ -281,10 +281,10 @@ plt.close()
 plt.figure(figsize = (8, 12))
 plt.subplot(2,1,1)
 #plt.fill_between(waves, all_wave_atm_k_0 - all_wave_atm_k_sig, all_wave_atm_k_0 + all_wave_atm_k_sig, alpha = 0.5, label = "Monochromatic Fit Hyperparam", linewidth = 0, color = 'b')
-print combined_merged["atm_k"].shape
+print(combined_merged["atm_k"].shape)
 
 median_nightly_atm_k_range = scoreatpercentile(combined_merged["atm_k"][:,0,:], [50, 15.8655, 84.1345], axis = 1)
-print "median_nightly_atm_k_range", median_nightly_atm_k_range.shape
+print("median_nightly_atm_k_range", median_nightly_atm_k_range.shape)
 
 plt.fill_between(waves, median_nightly_atm_k_range[1], median_nightly_atm_k_range[2], alpha = 0.5, label = "Monochromatic Fit", linewidth = 0, color = 'g')
 
@@ -308,7 +308,7 @@ plt.ylabel("Atmosphere Model (mag/airmass) Residual")
 plt.savefig("atm_model.pdf", bbox_inches = 'tight')
 plt.close()
 
-print "est_calibs", combined_merged["est_calibs"].shape
+print("est_calibs", combined_merged["est_calibs"].shape)
 
 plt.figure()
 for i in range(len(combined_merged["est_calibs"])):
@@ -338,8 +338,18 @@ f.close()
 aux_info["JDmod365.24"] = array(aux_info["JD"]) % 365.24
 aux_info["JD_cent"] = array(aux_info["JD"]) - median(aux_info["JD"])
 
+aux_info["JD_wrt_mid"] = []
+for i in range(len(stan_data["obs_nights"])):
+    night_inds = where(array(stan_data["obs_nights"]) == stan_data["obs_nights"][i])
+    JD_night = array(aux_info["JD"])[night_inds]
+    JD_night = mean(JD_night)
+    aux_info["JD_wrt_mid"].append(aux_info["JD"][i] - JD_night)
+
+aux_info["JD_wrt_mid"] = array(aux_info["JD_wrt_mid"])
+
+
 keys_to_plot = ["ALTITUDE", "AZIMUTH", "ES_PARAN_B", "ES_PARAN_R",
-                "HA", "JD_cent", "JDmod365.24",
+                "HA", "JD_cent", "JDmod365.24", "JD_wrt_mid",
                 "ES_CHI2_B", "ES_CHI2_R", "EFFTIME",
                 "XC", "YC", "HUMIDITY", "WINDSPD", "WINDDIR", "TINSID", "TOUTSD", "INSTTEMP",
                 "ES_XC_B", "ES_XC_R",# "DICHR_NT", "DICHR_DF",
@@ -360,15 +370,15 @@ for key in keys_to_plot:
 
 
 
-print all_wave_unc
+print(all_wave_unc)
 
 all_wave_pull = all_wave_resid/all_wave_unc
 
-print all_wave_pull
+print(all_wave_pull)
 
 save_img(all_wave_pull, "all_wave_pull.fits")
 
-print all_wave_pull.shape
+print(all_wave_pull.shape)
 
 plt.figure(figsize = (12, 8))
 for i in range(all_wave_pull.shape[1]):
@@ -406,7 +416,7 @@ colorfn = lambda x: (float(interp1d(colorfnvals[:,0], colorfnvals[:,1], kind = '
 array_aa = zeros([nwave, 40, 40], dtype=float64)
 
 for i in tqdm.trange(nwave):
-    print i
+    print(i)
 
     xc, yc = get_all_XCYC(i)
     
@@ -545,7 +555,7 @@ for robust in [1, 0]:
     
         
     for key in tqdm.tqdm(keys_to_plot):
-        print "Plotting ", key
+        print("Plotting ", key)
         
         if robust:
             plt.figure(2, figsize = (16, 32))
@@ -584,14 +594,14 @@ for robust in [1, 0]:
                     frac_per_bin = [sum((x > the_bins[bin_ind])*(x <= the_bins[bin_ind+1]))/float(len(x)) for bin_ind in range(len(the_bins) - 1)]
 
             else:
-                print "No good values of x!", key, list(x)
+                print("No good values of x!", key, list(x))
                 assert 0
 
 
         plt.figure(1, figsize = (16*1.5**iter_count, 24))
 
         xc_yc_hist = []
-        plot_lambs = range(nwave)
+        plot_lambs = list(range(nwave))
         plot_lambs = [item for item in plot_lambs if waves[item] >= lmin and waves[item] <= lmax]
 
         for i in plot_lambs:
@@ -611,37 +621,38 @@ for robust in [1, 0]:
             plt.figure(1) # Main figure of different wavelengths and residuals
             plt.subplot(3,2,1)
         
-            binx, biny, bindisp, bindy = bin_points(array(x)[shortinds], array(y)[shortinds], bins = the_bins, robust = robust)
+            if len(shortinds[0]) > 5:
+                binx, biny, bindisp, bindy = bin_points(array(x)[shortinds], array(y)[shortinds], bins = the_bins, robust = robust)
+                
+                if robust:
+                    if len(biny) > 0:
+                        max_abs_resid_short_key.append([abs(array(biny)).max(), key])
 
-            if robust:
-                if len(biny) > 0:
-                    max_abs_resid_short_key.append([abs(array(biny)).max(), key])
+                plt.plot(binx + rand_to_add(binx, the_bins), 0.03*arcsinh(biny/0.03), '.', color= the_color, label = the_label)
 
-            plt.plot(binx + rand_to_add(binx, the_bins), 0.03*arcsinh(biny/0.03), '.', color= the_color, label = the_label)
+                ytick_uniform = linspace(plt.ylim()[0], plt.ylim()[1], 7)
+                ytick_lin_vals = sinh(ytick_uniform/0.03)*0.03
+                ytick_lin_vals = array([float("%.0g" % val) for val in ytick_lin_vals])
+                ytick_asinh_vals = 0.03*arcsinh(ytick_lin_vals/0.03)
+                
+                plt.yticks(ytick_asinh_vals, ["%.0g" % val for val in ytick_lin_vals])
+                
+                for b in the_bins:
+                    plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
+                plt.title("Short " + key)
+                xlimrange[0] = min(xlimrange[0], plt.xlim()[0])
+                xlimrange[1] = max(xlimrange[1], plt.xlim()[1])
+                plt.ylabel("%s Residual (mag)" % ("Mean"*(1 - robust) + "Median"*robust))
 
-            ytick_uniform = linspace(plt.ylim()[0], plt.ylim()[1], 7)
-            ytick_lin_vals = sinh(ytick_uniform/0.03)*0.03
-            ytick_lin_vals = array([float("%.0g" % val) for val in ytick_lin_vals])
-            ytick_asinh_vals = 0.03*arcsinh(ytick_lin_vals/0.03)
+                plt.subplot(3,2,2)
+                plt.plot(binx + rand_to_add(binx, the_bins), bindisp, '.', color= the_color, label = the_label)
+                for b in the_bins:
+                    plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
 
-            plt.yticks(ytick_asinh_vals, ["%.0g" % val for val in ytick_lin_vals])
-
-            for b in the_bins:
-                plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
-            plt.title("Short " + key)
-            xlimrange[0] = min(xlimrange[0], plt.xlim()[0])
-            xlimrange[1] = max(xlimrange[1], plt.xlim()[1])
-            plt.ylabel("%s Residual (mag)" % ("Mean"*(1 - robust) + "Median"*robust))
-
-            plt.subplot(3,2,2)
-            plt.plot(binx + rand_to_add(binx, the_bins), bindisp, '.', color= the_color, label = the_label)
-            for b in the_bins:
-                plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
-
-            plt.title("Short " + key)
-            xlimrange[0] = min(xlimrange[0], plt.xlim()[0])
-            xlimrange[1] = max(xlimrange[1], plt.xlim()[1])
-            plt.ylabel("%s Residual (mag)" % ("RMS"*(1 - robust) + "NMAD"*robust))
+                plt.title("Short " + key)
+                xlimrange[0] = min(xlimrange[0], plt.xlim()[0])
+                xlimrange[1] = max(xlimrange[1], plt.xlim()[1])
+                plt.ylabel("%s Residual (mag)" % ("RMS"*(1 - robust) + "NMAD"*robust))
 
 
 
@@ -773,13 +784,13 @@ max_abs_resid_long_key.sort()
 printed_keys = []
 for item in max_abs_resid_short_key[::-1]:
     if printed_keys.count(item[1]) == 0:
-        print "short", item
+        print("short", item)
         printed_keys.append(item[1])
 
 printed_keys = []
 for item in max_abs_resid_long_key[::-1]:
     if printed_keys.count(item[1]) == 0:
-        print "long", item
+        print("long", item)
         printed_keys.append(item[1])
 
 
@@ -787,7 +798,7 @@ plt.figure(figsize = (20000, 5))
 colors = {0: 'r', 30: 'b', 60: 'g', 90: 'k'}
 
 for i in arange(0, nwave, 30):
-    print i
+    print(i)
     y = all_wave_resid[:, i]
     inds = where(1 - equal(y, None))
     plt.plot(array(aux_info["JD"])[inds] - median(aux_info["JD"]), y[inds], '.', color = colors[i])
@@ -838,5 +849,5 @@ plt.close()
     pdf.close()            
     """
 
-print "Done!"
-commands.getoutput('echo "Done plotting" | mailx -s "Done" davidrubinlbl@gmail.com')
+print("Done!")
+subprocess.getoutput('echo "Done plotting" | mailx -s "Done" davidrubinlbl@gmail.com')
