@@ -365,10 +365,22 @@ for key in keys_to_plot + []:
         aux_info[new_key] = []
 
         for i in range(len(stan_data["obs_nights"])):
-            night_inds = where(array(stan_data["obs_nights"]) == stan_data["obs_nights"][i])
+            night_inds = where(
+                (array(stan_data["obs_nights"]) == stan_data["obs_nights"][i])*
+                (1 - equal(array(aux_info[key]), None))
+                               )
             night_val = array(aux_info[key])[night_inds]
-            night_val = mean(night_val)
-            aux_info[key_key].append(aux_info[key][i] - night_val)
+            try:
+                night_val = mean(night_val)
+            except:
+                print("Can't take mean of ", night_val)
+                night_val = 0.
+
+            if aux_info[key][i] != None:
+                aux_info[new_key].append(aux_info[key][i] - night_val)
+            else:
+                aux_info[new_key].append(None)
+
         aux_info[new_key] = array(aux_info[new_key])
         keys_to_plot.append(new_key)
 
@@ -643,7 +655,11 @@ for robust in [1, 0]:
                 plt.yticks(ytick_asinh_vals, ["%.0g" % val for val in ytick_lin_vals])
                 
                 for b in the_bins:
-                    plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
+                    try:
+                        plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
+                    except:
+                        pass
+
                 plt.title("Short " + key)
                 xlimrange[0] = min(xlimrange[0], plt.xlim()[0])
                 xlimrange[1] = max(xlimrange[1], plt.xlim()[1])
@@ -652,7 +668,10 @@ for robust in [1, 0]:
                 plt.subplot(3,2,2)
                 plt.plot(binx + rand_to_add(binx, the_bins), bindisp, '.', color= the_color, label = the_label)
                 for b in the_bins:
-                    plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
+                    try:
+                        plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
+                    except:
+                        pass
 
                 plt.title("Short " + key)
                 xlimrange[0] = min(xlimrange[0], plt.xlim()[0])
@@ -679,8 +698,10 @@ for robust in [1, 0]:
             xlimrange[0] = min(xlimrange[0], plt.xlim()[0])
             xlimrange[1] = max(xlimrange[1], plt.xlim()[1])
             for b in the_bins:
-                plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
-
+                try:
+                    plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
+                except:
+                    pass
 
             plt.subplot(3,2,4)
             plt.plot(binx + rand_to_add(binx, the_bins), bindisp, '.', color= the_color, label = the_label)
@@ -689,12 +710,15 @@ for robust in [1, 0]:
             xlimrange[0] = min(xlimrange[0], plt.xlim()[0])
             xlimrange[1] = max(xlimrange[1], plt.xlim()[1])
             for b in the_bins:
-                plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
-
+                try:
+                    plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
+                except:
+                    pass
 
 
             if robust:
-                max_abs_resid_long_key.append([abs(array(biny)).max(),key])
+                if len(biny) > 0:
+                    max_abs_resid_long_key.append([abs(array(biny)).max(),key])
 
 
             if plot_resid_waves.count(pickle_inds[i]) and robust == 1:
@@ -727,7 +751,7 @@ for robust in [1, 0]:
                             
                             binx, biny, bindisp, bindy = bin_points(array(x)[scatterinds][inds_for_binning], array(y)[scatterinds][inds_for_binning], bins = the_bins, robust = robust)
                             if len(binx) > 0:
-                                plt.errorbar(binx, biny, yerr = bindy, fmt = '.', color = 'rb'[high_alt], label = ["low alt", "high alt"][i])
+                                plt.errorbar(binx, biny, yerr = bindy, fmt = '.', color = 'rb'[high_alt], label = ["low alt", "high alt"][high_alt])
                     plt.legend(loc = 'best')
                     plt.title("Short"*(1 - long_not_short) + "Long"*long_not_short + ", wave=" + str(waves[i]))
                     plt.axhline(0)
