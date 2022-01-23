@@ -2,6 +2,7 @@ import tqdm
 import glob
 from astropy.io import fits
 import numpy as np
+from scipy.stats import scoreatpercentile
 
 all_RA_Dec_obj = []
 all_obj_exptime = []
@@ -46,5 +47,8 @@ f = open("all_RA_Dec_obj.txt", 'w')
 for item in all_RA_Dec_obj:
     inds = np.where(all_obj_exptime[:,0] == item[2])
     median_exp = np.median(np.array(all_obj_exptime[:,1][inds], dtype=np.float64))
-    f.write("\t".join(item) + '\t' + str(median_exp) + '\n')
+    low10 = scoreatpercentile(np.array(all_obj_exptime[:,1][inds], dtype=np.float64), 10.)
+    high90 = scoreatpercentile(np.array(all_obj_exptime[:,1][inds], dtype=np.float64), 90.)
+
+    f.write("\t".join(item) + '\t' + str(median_exp) + '\t' + str(low10) + '\t' + str(high90) + '\n')
 f.close()

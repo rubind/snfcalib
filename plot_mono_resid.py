@@ -338,18 +338,11 @@ f.close()
 aux_info["JDmod365.24"] = array(aux_info["JD"]) % 365.24
 aux_info["JD_cent"] = array(aux_info["JD"]) - median(aux_info["JD"])
 
-aux_info["JD_wrt_mid"] = []
-for i in range(len(stan_data["obs_nights"])):
-    night_inds = where(array(stan_data["obs_nights"]) == stan_data["obs_nights"][i])
-    JD_night = array(aux_info["JD"])[night_inds]
-    JD_night = mean(JD_night)
-    aux_info["JD_wrt_mid"].append(aux_info["JD"][i] - JD_night)
 
-aux_info["JD_wrt_mid"] = array(aux_info["JD_wrt_mid"])
 
 
 keys_to_plot = ["ALTITUDE", "AZIMUTH", "ES_PARAN_B", "ES_PARAN_R",
-                "HA", "JD_cent", "JDmod365.24", "JD_wrt_mid",
+                "HA", "JD_cent", "JDmod365.24",
                 "ES_CHI2_B", "ES_CHI2_R", "EFFTIME",
                 "XC", "YC", "HUMIDITY", "WINDSPD", "WINDDIR", "TINSID", "TOUTSD", "INSTTEMP",
                 "ES_XC_B", "ES_XC_R",# "DICHR_NT", "DICHR_DF",
@@ -364,10 +357,22 @@ keys_to_plot = ["ALTITUDE", "AZIMUTH", "ES_PARAN_B", "ES_PARAN_R",
                 "DETTEMP_B", "DETTEMP_R", "SPECRES_B", "SPECRES_R"]
 
 
-for key in keys_to_plot:
+for key in keys_to_plot + []:
     if (key != "XC") and (key != "YC") and (key != "SEEING_B_div_SEEING_R"):
-        aux_info[key]
+        aux_info[key] # Check if key exists
 
+        new_key = key + "_wrt_mid"
+        aux_info[new_key] = []
+
+        for i in range(len(stan_data["obs_nights"])):
+            night_inds = where(array(stan_data["obs_nights"]) == stan_data["obs_nights"][i])
+            night_val = array(aux_info[key])[night_inds]
+            night_val = mean(night_val)
+            aux_info[key_key].append(aux_info[key][i] - night_val)
+        aux_info[new_key] = array(aux_info[new_key])
+        keys_to_plot.append(new_key)
+
+keys_to_plot.sort()
 
 
 print(all_wave_unc)
@@ -722,8 +727,8 @@ for robust in [1, 0]:
                             
                             binx, biny, bindisp, bindy = bin_points(array(x)[scatterinds][inds_for_binning], array(y)[scatterinds][inds_for_binning], bins = the_bins, robust = robust)
                             if len(binx) > 0:
-                                plt.errorbar(binx, biny, yerr = bindy, fmt = '.', color = 'rb'[high_alt])
-
+                                plt.errorbar(binx, biny, yerr = bindy, fmt = '.', color = 'rb'[high_alt], label = ["low alt", "high alt"][i])
+                    plt.legend(loc = 'best')
                     plt.title("Short"*(1 - long_not_short) + "Long"*long_not_short + ", wave=" + str(waves[i]))
                     plt.axhline(0)
                     plt.ylim(-0.2, 0.2)
