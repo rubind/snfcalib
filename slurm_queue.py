@@ -25,13 +25,13 @@ fit_temp_slope = sys.argv[5]
 
 
 
-if len(sys.argv) == 5:
+if len(sys.argv) == 6:
     all_waves = list(range(0, 2351))
     if averagenotindex > 0:
         all_waves = all_waves[::averagenotindex]
 
 else:
-    all_waves = list(set([int(item) for item in sys.argv[5:]]))
+    all_waves = list(set([int(item) for item in sys.argv[6:]]))
 
 
 random.shuffle(all_waves)
@@ -51,7 +51,7 @@ for ind in tqdm(all_waves):
             f.write("""#!/bin/bash
 #SBATCH --job-name=example
 #SBATCH --partition=shared
-#SBATCH --time=00-03:00:00 ## time format is DD-HH:MM:SS
+#SBATCH --time=00-05:00:00 ## time format is DD-HH:MM:SS
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=12G # Memory per node my job requires
