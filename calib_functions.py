@@ -498,7 +498,7 @@ def select_nights_and_files(settings):
     
 
 
-    return aux_info, stan_data
+    return aux_info, stan_data, header_keys
     
     
 def read_data():
@@ -523,7 +523,7 @@ def read_data():
     assert len(unique(settings["fund_standard_list"])) == len(settings["fund_standard_list"])
 
 
-    aux_info, stan_data = select_nights_and_files(settings)
+    aux_info, stan_data, header_keys = select_nights_and_files(settings)
     
 
     stan_data["lambs"] = concatenate((aux_info["blue_lambs"], aux_info["red_lambs"]))
@@ -633,6 +633,33 @@ def read_data():
 
     print("Total Observations", len(stan_data["good_observations"]))
     print("Total (Minus Calibration)", sum(stan_data["good_observations"]))
+
+
+
+    for key in tqdm.tqdm(header_keys):
+        if ["HA", "OBSERVER"].count(key) == 0:
+            new_key = key + "_wrt_mid"
+            aux_info[new_key] = []
+            print(key)
+            
+            for i in range(len(stan_data["obs_nights"])):
+                night_inds = where(
+                    (array(stan_data["obs_nights"]) == stan_data["obs_nights"][i])*
+                    (1 - equal(array(aux_info[key]), None))
+                    )
+                night_val = array(aux_info[key])[night_inds]
+                try:
+                    night_val = mean(night_val)
+                except:
+                    print("Can't take mean of ", night_val)
+                night_val = 0.
+
+                if aux_info[key][i] != None:
+                    aux_info[new_key].append(aux_info[key][i] - night_val)
+                else:
+                    aux_info[new_key].append(None)
+
+            aux_info[new_key] = array(aux_info[new_key])
 
 
     # Set settings

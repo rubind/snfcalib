@@ -151,6 +151,41 @@ def get_x_for_XCYC(xc_yc_hist):
     xc_yc_hist.extend(x)
     return good_inds, x, xc_yc_hist, z
 
+def add_focus_vals(aux_info):
+    [NA, filename, sigma] = readcol("../Spec_Focus_cleaned.dat", 'aaf')
+    filesigdict = {}
+    for i in range(len(filename)):
+        filesigdict[filename[i]] = sigma[i]
+    
+    aux_info["Spec_Focus_B"] = []    
+    aux_info["Spec_Focus_R"] = []
+
+    #aux_info["blue_files"][i]
+    #print(aux_info["blue_files"])
+    # 18
+    # 05/201 05_201_051_011_03_R.fits 1.063679
+    # ../filtered_extractions/Gregs_set/03-03/18/139/18_139_076_003_4_038_100_03-03_002.fits
+
+
+
+    for i in range(len(aux_info["red_files"])):
+        try:
+            blue_file = aux_info["blue_files"][i].split("/")[-1][:16] + "B.fits"
+            red_file = aux_info["blue_files"][i].split("/")[-1][:15] + "R.fits"
+        except:
+            blue_file = "A"
+            red_file = "A"
+
+        print(blue_file, aux_info["blue_files"][i])
+
+        aux_info["Spec_Focus_B"].append(filesigdict.get(blue_file, None))
+        aux_info["Spec_Focus_R"].append(filesigdict.get(red_file, None))
+
+    print(aux_info["Spec_Focus_B"])
+    lfdklsjfd
+    return aux_info
+
+
 
 reread = int(sys.argv[1])
 skip = int(sys.argv[2])
@@ -191,6 +226,7 @@ for key in aux_info:
 
 
 aux_info["HA"] = [str_to_HA(item) for item in aux_info["HA"]]
+aux_info = add_focus_vals(aux_info)
 
 mono_pickles = glob.glob("pickle_files/*")
 mono_pickles.sort()
@@ -645,7 +681,7 @@ for robust in [1, 0]:
                     if len(biny) > 0:
                         max_abs_resid_short_key.append([abs(array(biny)).max(), key])
 
-                plt.plot(binx + rand_to_add(binx, the_bins), 0.03*arcsinh(biny/0.03), '.', color= the_color, label = the_label)
+                plt.plot(binx + rand_to_add(binx, the_bins), 0.03*arcsinh(biny/0.03), '.', color= the_color, label = the_label, zorder = random.random())
 
                 ytick_uniform = linspace(plt.ylim()[0], plt.ylim()[1], 7)
                 ytick_lin_vals = sinh(ytick_uniform/0.03)*0.03
@@ -664,9 +700,15 @@ for robust in [1, 0]:
                 xlimrange[0] = min(xlimrange[0], plt.xlim()[0])
                 xlimrange[1] = max(xlimrange[1], plt.xlim()[1])
                 plt.ylabel("%s Residual (mag)" % ("Mean"*(1 - robust) + "Median"*robust))
+                for vpos in 0.03*arcsinh(arange(-0.1, 0.101, 0.02)/0.03):
+                    if vpos > plt.ylim()[0] and vpos < plt.ylim()[1]:
+                        plt.axhline(vpos)
+                
+                            
+
 
                 plt.subplot(3,2,2)
-                plt.plot(binx + rand_to_add(binx, the_bins), bindisp, '.', color= the_color, label = the_label)
+                plt.plot(binx + rand_to_add(binx, the_bins), bindisp, '.', color= the_color, label = the_label, zorder = random.random())
                 for b in the_bins:
                     try:
                         plt.axvline(b, color = (0.9, 0.9, 0.9), linewidth = 0.5, zorder = -1)
@@ -682,7 +724,7 @@ for robust in [1, 0]:
 
             plt.subplot(3,2,3)
             binx, biny, bindisp, bindy = bin_points(array(x)[longinds], array(y)[longinds], bins = the_bins, robust = robust)
-            plt.plot(binx + rand_to_add(binx, the_bins), 0.03*arcsinh(biny/0.03), '.', color= the_color, label = the_label)
+            plt.plot(binx + rand_to_add(binx, the_bins), 0.03*arcsinh(biny/0.03), '.', color= the_color, label = the_label, zorder = random.random())
             plt.title("Long " + key)
             plt.ylabel("%s Residual (mag)" % ("Mean"*(1 - robust) + "Median"*robust))
             
@@ -692,6 +734,10 @@ for robust in [1, 0]:
             ytick_asinh_vals = 0.03*arcsinh(ytick_lin_vals/0.03)
 
             plt.yticks(ytick_asinh_vals, ["%.0g" % val for val in ytick_lin_vals])
+            
+            for vpos in 0.03*arcsinh(arange(-0.1, 0.101, 0.02)/0.03):
+                if vpos > plt.ylim()[0] and vpos < plt.ylim()[1]:
+                    plt.axhline(vpos)
 
 
 
@@ -704,7 +750,7 @@ for robust in [1, 0]:
                     pass
 
             plt.subplot(3,2,4)
-            plt.plot(binx + rand_to_add(binx, the_bins), bindisp, '.', color= the_color, label = the_label)
+            plt.plot(binx + rand_to_add(binx, the_bins), bindisp, '.', color= the_color, label = the_label, zorder = random.random())
             plt.ylabel("%s Residual (mag)" % ("RMS"*(1 - robust) + "NMAD"*robust))
             plt.title("Long " + key)
             xlimrange[0] = min(xlimrange[0], plt.xlim()[0])

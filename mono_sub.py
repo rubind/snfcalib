@@ -95,7 +95,7 @@ def check_bad():
 
                 subprocess.getoutput("rm " + associated_pickle)
 
-print("python ../mono_sub.py 1 20 --uncmod 2 --fitflat 1 --fitnight 0 --fitseeing 0 --fitsflux 0 --fitxy 0 --fitdxdy 0 --lightpickles 0 --applyshutter 0 --lognotlinearflux 1 --fitE0 0 --atmlim -0.2 --dumpstandata 1  --fitfundoffsets 1  --averagenotindex 0 --fitsecondorder 0")
+print("python ../mono_sub.py 1 20 --uncmod 2 --fitflat 1 --fitnight 0 --fitseeing 0 --fitsflux 0 --fitxy 0 --fitdxdy 0 --lightpickles 0 --applyshutter 0 --lognotlinearflux 1 --fitE0 0 --atmlim -0.2 --dumpstandata 1  --fitfundoffsets 1  --averagenotindex 0 --fitsecondorder 0 --fittemp 1")
 
 rounds_done = 0
 anything_to_do = 1

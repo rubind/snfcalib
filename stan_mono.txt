@@ -31,6 +31,8 @@ data {
     matrix [n_obs, 4] scaled_XY;
     matrix [n_obs, 3] scaled_SFLUX;
     vector [n_obs] JD_wrt_mid;
+    vector [n_obs] temp_wrt_mid_neg;
+    vector [n_obs] temp_wrt_mid_pos;
     vector [n_obs] obs_dxdy;
 
     vector [n_obs] ES_XC;
@@ -41,6 +43,7 @@ data {
     real atmlim;
     int fit_for_flat; // 1-> yes
     int fit_for_night_slope; // 1 -> yes
+    int fit_for_temp; // 1 -> yes
     int fit_for_seeing; // 1 -> yes
     int fit_for_XY; // 1 -> yes
     int fit_for_SFLUX; // 1 -> yes
@@ -76,6 +79,7 @@ transformed data {
     print ("uncertainty_model ", uncertainty_model);
     print ("fit_for_flat ", fit_for_flat);
     print ("fit_for_night_slope ", fit_for_night_slope);
+    print ("fit_for_temp ", fit_for_temp);
 }
 
 parameters {
@@ -115,6 +119,8 @@ parameters {
     vector [n_fundstandard] inter_fund_offsets;
     real <lower = 0.001, upper = 0.05> R_inter_fund_offsets;
     real second_order_model;
+    real temp_coeff_neg;
+    real temp_coeff_pos;
 }
 
 transformed parameters {
@@ -124,6 +130,7 @@ transformed parameters {
     real HA_term;
     real HA_control;
     real JD_term;
+    real temp_term;
     real seeing_term;
     real E0_term;
     real XY_term;
@@ -156,6 +163,12 @@ transformed parameters {
             JD_term <- JD_wrt_mid[i]*d_calib_d_JD[obs_nights[i] + 1];
         } else {
             JD_term <- 0;
+        }
+
+        if (fit_for_temp == 1) {
+            temp_term = temp_wrt_mid_neg[i]*temp_coeff_neg + temp_wrt_mid_pos[i]*temp_coeff_pos;
+        } else {
+            temp_term = 0;
         }
 
         if (fit_for_seeing == 1) {
@@ -230,11 +243,11 @@ transformed parameters {
         if (log_not_linear_flux == 1) {
             the_model[i] <- est_standards[obs_standards[i] + 1] + second_order_term + est_calibs[obs_nights[i] + 1] +
         		    HA_term + HA_control + flat_term + JD_term + seeing_term + XY_term + dxdy_term + SFLUX_term + E0_term + StoN_term + 
-		            atm_term;
+		            atm_term + temp_term;
         } else {
             the_model[i] <- (est_standards[obs_standards[i] + 1] + second_order_term) * 10^(-0.4*(est_calibs[obs_nights[i] + 1] +
                             HA_term + HA_control + flat_term + JD_term + seeing_term + XY_term + dxdy_term + SFLUX_term + E0_term + StoN_term + 
-                            atm_term));
+                            atm_term + temp_term));
         }
 
         //print ("est s", est_standards[obs_standards[i] + 1], obs_standards[i]);
@@ -346,6 +359,10 @@ model {
     } else {
         d_calib_d_JD ~ normal(d_calib_d_JD_0, sigma_d_calib_d_JD);
     }
+
+    temp_coeff_neg ~ normal(0, 0.1);
+    temp_coeff_pos ~ normal(0, 0.1);
+
     d_calib_d_JD_0 ~ normal(0, 0.1);
     sigma_d_calib_d_JD ~ normal(0, 0.1);
 
