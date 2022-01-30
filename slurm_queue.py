@@ -21,6 +21,7 @@ suffixes = sys.argv[1]
 fitfundoffsets = sys.argv[2]
 averagenotindex = int(sys.argv[3]) # 0 for no averaging
 fit_night_slope = sys.argv[4]
+fit_temp_slope = sys.argv[5]
 
 
 
@@ -46,10 +47,11 @@ for ind in tqdm(all_waves):
         for suffix in suffixes:
             this_file = "cal.sh"
             f = open(this_file, 'w')
+            # shared or kill-shared
             f.write("""#!/bin/bash
 #SBATCH --job-name=example
-#SBATCH --partition=kill-shared
-#SBATCH --time=0-8:00:00 ## time format is DD-HH:MM:SS
+#SBATCH --partition=shared
+#SBATCH --time=00-03:00:00 ## time format is DD-HH:MM:SS
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=12G # Memory per node my job requires
@@ -57,8 +59,8 @@ for ind in tqdm(all_waves):
 #SBATCH --output=example-%A.out # %A - filled with jobid, wher to write the stdout
 source ~/.bash_profile
 cd """ + pwd + """
-python ../calib_mono.py --ind %i --uncmod 2 --fitflat 1 --fitnight %s --fitseeing 0 --fitsflux 0 --fitxy 0 --fitdxdy 0 --lightpickles 0 --applyshutter 0 --lognotlinearflux 1 --fitE0 0 --atmlim -0.2 --dumpstandata 1  --fitfundoffsets %s  --averagenotindex %i --fitsecondorder 0 --iter %i --suff '_%s' > log_%04i_%s.txt
-""" % (ind, fit_night_slope, fitfundoffsets, averagenotindex, 4000 + 1000*(len(suffixes) > 3), suffix, ind, suffix))
+python ../calib_mono.py --ind %i --uncmod 2 --fitflat 1 --fitnight %s --fittemp %s --fitseeing 0 --fitsflux 0 --fitxy 0 --fitdxdy 0 --lightpickles 0 --applyshutter 0 --lognotlinearflux 1 --fitE0 0 --atmlim -0.2 --dumpstandata 1  --fitfundoffsets %s  --averagenotindex %i --fitsecondorder 0 --iter %i --suff '_%s' > log_%04i_%s.txt
+""" % (ind, fit_night_slope, fit_temp_slope, fitfundoffsets, averagenotindex, 4000 + 1000*(len(suffixes) > 3), suffix, ind, suffix))
             f.close()
         
         
