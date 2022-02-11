@@ -181,8 +181,7 @@ def add_focus_vals(aux_info):
         aux_info["Spec_Focus_B"].append(filesigdict.get(blue_file, None))
         aux_info["Spec_Focus_R"].append(filesigdict.get(red_file, None))
 
-    print(aux_info["Spec_Focus_B"])
-    lfdklsjfd
+
     return aux_info
 
 

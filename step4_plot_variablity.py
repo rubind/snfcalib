@@ -55,7 +55,7 @@ def get_AB_mag(waves, fluxes):
 for star, period in [["HD37725", 1e6], ["Feige56", 1e6], ["BD+174708", 219.19], ["LTT377", 999.87], ["BD+75325", 1e6], ["EG131", 1e6]]:
     fls = np.sort(glob.glob("filt_iter=3_more_CALSPEC_6-21_not_blinded_fundoffset_bin40_more_tertiaries_NERSC/calibrated_spectra/" + star + ":*"))
     if len(fls) == 0:
-        fls = np.sort(glob.glob("filt_iter=3_more_CALSPEC_6-21_not_blinded_fundoffset_bin40_EG131_tertiary_NERSC/calibrated_spectra/" + star + ":*"))
+        fls = np.sort(glob.glob("filt_iter=3_more_CALSPEC_noHD_6-21_EG131_tertiary_not_blinded_fundoffset_INSTTEMP_every20/calibrated_spectra/" + star + ":*"))
 
     dates = []
     Vmags = []

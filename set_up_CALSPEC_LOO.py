@@ -1,6 +1,7 @@
 import subprocess
 import glob
 import sys
+import tqdm
 
 def do_it(cmd):
     print(cmd)
@@ -25,13 +26,13 @@ f.close()
 subprocess.getoutput("mkdir LOO_CALSPEC")
 
 
-f_all = open("run.sh", 'w')
+
 pwd = subprocess.getoutput("pwd")
 
 
 
 
-for standard in standards:
+for standard in tqdm.tqdm(standards):
     wd = "LOO_" + standard + "_" + orig_dir + "/"
     assert len(wd.split(None)) == 1
 
@@ -53,7 +54,6 @@ for standard in standards:
 
     for fl in ["bad_fits_files.txt", "cuts_to_apply.txt"]:
         do_it("cp " + orig_dir + "/" + fl + " " + wd)
-    f_all.write("cd " + pwd + "/" + wd + '\n')
-    f_all.write("python ../calib.py paramfile.txt > log_read.txt \n")
-f_all.close()
+    subprocess.getoutput("cd " + pwd + "/" + wd + "; python ../calib.py paramfile.txt > log_read.txt")
+
 

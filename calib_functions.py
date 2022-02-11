@@ -647,12 +647,14 @@ def read_data():
                     (array(stan_data["obs_nights"]) == stan_data["obs_nights"][i])*
                     (1 - equal(array(aux_info[key]), None))
                     )
+                print("night_inds", night_inds)
+
                 night_val = array(aux_info[key])[night_inds]
                 try:
                     night_val = mean(night_val)
                 except:
                     print("Can't take mean of ", night_val)
-                night_val = 0.
+                    night_val = 0.
 
                 if aux_info[key][i] != None:
                     aux_info[new_key].append(aux_info[key][i] - night_val)
@@ -660,6 +662,7 @@ def read_data():
                     aux_info[new_key].append(None)
 
             aux_info[new_key] = array(aux_info[new_key])
+
 
 
     # Set settings

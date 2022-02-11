@@ -169,7 +169,7 @@ parser.add_argument("--suff", help="Pickle Suffix", type=str, default = "")
 parser.add_argument("--uncmod", help="Uncertainty Model: 1=Student's t, 2=Mixture Model, 3=Laplacian", type=int, default = 1)
 parser.add_argument("--fitflat", help="Fit for Flat-Field", type=int, default = 0)
 parser.add_argument("--fitnight", help="Fit for Night Slope", type=int, default = 0)
-parser.add_argument("--fittemp", help="Fit for INSTTEMP_wrt_mid", type=int, default = 0)
+parser.add_argument("--fittemp", help="Fit for INSTTEMP", type=int, default = 0)
 parser.add_argument("--fitxy", help="Fit for XY", type=int, default = 0)
 parser.add_argument("--iter", help="Number of of iterations", type=int, default = 2000)
 parser.add_argument("--fitseeing", help="Fit for Seeing", type=int, default = 0)
@@ -452,10 +452,14 @@ for i in range(stan_data["n_obs"]):
 stan_data["JD_wrt_mid"] = JD_wrt_mid
 print("JD_wrt_mid", JD_wrt_mid)
 
-aux_info["INSTTEMP_wrt_mid"] = array(aux_info["INSTTEMP_wrt_mid"])
 
-stan_data["temp_wrt_mid_neg"] = aux_info["INSTTEMP_wrt_mid"]*(aux_info["INSTTEMP_wrt_mid"] < 0)
-stan_data["temp_wrt_mid_pos"] = aux_info["INSTTEMP_wrt_mid"]*(aux_info["INSTTEMP_wrt_mid"] > 0)
+INSTTEMP_cent = np.array(aux_info["INSTTEMP"])
+INSTTEMP_cent -= np.mean(INSTTEMP_cent)
+
+print("INSTTEMP_cent median", np.median(INSTTEMP_cent))
+
+stan_data["temp_wrt_mid_neg"] = INSTTEMP_cent*(INSTTEMP_cent < 0)
+stan_data["temp_wrt_mid_pos"] = INSTTEMP_cent*(INSTTEMP_cent > 0)
 
 
 obs_seasons = []

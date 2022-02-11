@@ -248,11 +248,12 @@ plt.close()
 plt.figure(figsize = (7, 5))
 colors = 'rgb'
 for i in range(3):
-    plt.plot(all_waves, 1000*evecs[i]*np.sqrt(evals[i]), ["-", "--", ":"][i], label = "Normalized Eigenvector %i\nFraction Variance: %.3f" % (i+1, evals[i]/sum(evals)), color = colors[i])
+    the_sign = np.sign(np.mean(evecs[i]))
+    plt.plot(all_waves, 1000*evecs[i]*np.sqrt(evals[i])*the_sign, ["-", "--", ":"][i], label = "Normalized Eigenvector %i\nFraction Variance: %.3f" % (i+1, evals[i]/sum(evals)), color = colors[i])
     plt.axhline(0, color = 'k')
 plt.axvspan(5098,5150,color='c',alpha=0.2,label='SNIFS dichroic crossover')
 
-plt.legend(loc = 'best')
+plt.legend(bbox_to_anchor=(1.05, 1.00))# loc = 'best')
 plt.xlabel("Wavelength ($\AA$)")
 plt.ylabel("Normalized Eigenvector (millimagnitudes)")
 plt.savefig("three_evecs.pdf", bbox_inches = 'tight')
