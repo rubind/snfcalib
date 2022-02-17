@@ -453,10 +453,10 @@ stan_data["JD_wrt_mid"] = JD_wrt_mid
 print("JD_wrt_mid", JD_wrt_mid)
 
 
-INSTTEMP_cent = np.array(aux_info["INSTTEMP"])
-INSTTEMP_cent -= np.mean(INSTTEMP_cent)
+INSTTEMP_cent = array(aux_info["INSTTEMP"])
+INSTTEMP_cent -= mean(INSTTEMP_cent)
 
-print("INSTTEMP_cent median", np.median(INSTTEMP_cent))
+print("INSTTEMP_cent median", median(INSTTEMP_cent))
 
 stan_data["temp_wrt_mid_neg"] = INSTTEMP_cent*(INSTTEMP_cent < 0)
 stan_data["temp_wrt_mid_pos"] = INSTTEMP_cent*(INSTTEMP_cent > 0)

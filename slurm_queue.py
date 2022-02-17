@@ -18,20 +18,21 @@ except:
 pwd = getoutput("pwd")
 
 suffixes = sys.argv[1]
-fitfundoffsets = sys.argv[2]
-averagenotindex = int(sys.argv[3]) # 0 for no averaging
-fit_night_slope = sys.argv[4]
-fit_temp_slope = sys.argv[5]
+n_cores = int(sys.argv[2])
+
+fitfundoffsets = sys.argv[3]
+averagenotindex = int(sys.argv[4]) # 0 for no averaging
+fit_night_slope = sys.argv[5]
+fit_temp_slope = sys.argv[6]
 
 
-
-if len(sys.argv) == 6:
+if len(sys.argv) == 7:
     all_waves = list(range(0, 2351))
     if averagenotindex > 0:
         all_waves = all_waves[::averagenotindex]
 
 else:
-    all_waves = list(set([int(item) for item in sys.argv[6:]]))
+    all_waves = list(set([int(item) for item in sys.argv[7:]]))
 
 
 random.shuffle(all_waves)
@@ -51,10 +52,10 @@ for ind in tqdm(all_waves):
             f.write("""#!/bin/bash
 #SBATCH --job-name=example
 #SBATCH --partition=shared
-#SBATCH --time=00-05:00:00 ## time format is DD-HH:MM:SS
+#SBATCH --time=00-""" + ("%02i" % int(20./n_cores)) +  """:00:00 ## time format is DD-HH:MM:SS
 #SBATCH --nodes=1
-#SBATCH --cpus-per-task=4
-#SBATCH --mem=12G # Memory per node my job requires
+#SBATCH --cpus-per-task=""" + str(n_cores) + """
+#SBATCH --mem=5G # Memory per node my job requires
 #SBATCH --error=example-%A.err # %A - filled with jobid, where to write the stderr
 #SBATCH --output=example-%A.out # %A - filled with jobid, wher to write the stdout
 source ~/.bash_profile
@@ -67,3 +68,6 @@ python ../calib_mono.py --ind %i --uncmod 2 --fitflat 1 --fitnight %s --fittemp 
             print((getoutput("sbatch " + this_file)))
             time.sleep(0.25)
 
+#SBATCH --cpus-per-task=4                                                                                                                                                
+#SBATCH --time=00-05:00:00 ## time format is DD-HH:MM:SS                                                                                                                 #SBATCH --mem=12G # Memory per node my job requires                                                                                                                       
+ 
