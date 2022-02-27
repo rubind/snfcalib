@@ -31,8 +31,7 @@ data {
     matrix [n_obs, 4] scaled_XY;
     matrix [n_obs, 3] scaled_SFLUX;
     vector [n_obs] JD_wrt_mid;
-    vector [n_obs] temp_wrt_mid_neg;
-    vector [n_obs] temp_wrt_mid_pos;
+    vector [n_obs] temp_wrt_mid;
     vector [n_obs] obs_dxdy;
 
     vector [n_obs] ES_XC;
@@ -91,6 +90,10 @@ parameters {
     real <lower = -0.2, upper = 0.2> d_calib_d_JD_0;
     real <lower = 0.001, upper = 0.2> sigma_d_calib_d_JD;
 
+    vector [n_night] d_calib_d_temp;
+    real <lower = -0.2, upper = 0.2> d_calib_d_temp_0;
+    real <lower = 0.001, upper = 0.2> sigma_d_calib_d_temp;
+
     vector <lower = atmlim> [n_night] atm_k;
     vector [n_season] atm_k_0;
     vector <lower = 0, upper = 0.2> [n_season] atm_k_sig;
@@ -119,8 +122,8 @@ parameters {
     vector [n_fundstandard] inter_fund_offsets;
     real <lower = 0.001, upper = 0.05> R_inter_fund_offsets;
     real second_order_model;
-    real temp_coeff_neg;
-    real temp_coeff_pos;
+    // real temp_coeff_neg;
+    // real temp_coeff_pos;
 }
 
 transformed parameters {
@@ -166,7 +169,7 @@ transformed parameters {
         }
 
         if (fit_for_temp == 1) {
-            temp_term = temp_wrt_mid_neg[i]*temp_coeff_neg + temp_wrt_mid_pos[i]*temp_coeff_pos;
+            temp_term = temp_wrt_mid[i]*d_calib_d_temp[obs_nights[i] + 1];
         } else {
             temp_term = 0;
         }
@@ -360,11 +363,20 @@ model {
         d_calib_d_JD ~ normal(d_calib_d_JD_0, sigma_d_calib_d_JD);
     }
 
-    temp_coeff_neg ~ normal(0, 0.1);
-    temp_coeff_pos ~ normal(0, 0.1);
+    if (fit_for_temp == 0) {
+        d_calib_d_temp ~ normal(0, 1);    
+    } else {
+        d_calib_d_temp ~ normal(d_calib_d_temp_0, sigma_d_calib_d_temp);
+    }
+
+    // temp_coeff_neg ~ normal(0, 0.1);
+    // temp_coeff_pos ~ normal(0, 0.1);
 
     d_calib_d_JD_0 ~ normal(0, 0.1);
     sigma_d_calib_d_JD ~ normal(0, 0.1);
+
+    d_calib_d_temp_0 ~ normal(0, 0.1);
+    sigma_d_calib_d_temp ~ normal(0, 0.1);
 
     second_order_model ~ normal(0, 0.1);
 }
