@@ -557,7 +557,9 @@ wvals.append(stan_data["lambs"][ind])
 for key in fit_params:
     print(key, median(fit_params[key]))
 
-print(fit)
+#print(fit)
+print(fit.stansummary(digits_summary = 6))
+
 
 """
 for key in standard_measures:

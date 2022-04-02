@@ -179,6 +179,8 @@ plt.plot(all_waves, 1000*sigmas[:,1], label = "$\sigma_{\mathrm{in}}^{\mathrm{lo
 
 plt.axvspan(5098,5150,color='c',alpha=0.2,label='SNIFS dichroic crossover')
 
+print("Median short", np.median(1000*sigmas[:,0][np.where(np.array(all_waves) < 9500.)]))
+print("Median long", np.median(1000*sigmas[:,1][np.where(np.array(all_waves) < 9500.)]))
 
 plt.subplot(1,2,1)
 plt.xlim(3300., 9400.)

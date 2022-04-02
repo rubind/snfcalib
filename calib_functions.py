@@ -973,4 +973,22 @@ def get_dxdy_of_lamb(stan_data, aux_info):
     return stan_data
 
 
+def vac_to_air(wave):
+    s = 1e4/wave
+
+    # Ciddor - from APOGEE docs
+    #return wave/(1 + 5.792105e-2/(238.0185 - s**2) + 1.67917e-03/(57.362 - s**2))
+    # Birch and Downs (1994, Metrologia, 31, 315)
+    return  wave/(1 + 0.0000834254 + 0.02406147 / (130 - s**2) + 0.00015998 / (38.9 - s**2))
+
+
+def new_buton13(Rayleigh_norm, ozone_norm, aerosol_norm):
+    [B13_Wavelength, B13_k_Total, B13_k_Rayleigh, B13_k_Ozone, B13_k_Aerosol] = readcol("../atmosphere/new_MK_extinction/buton13.dat", 'fffff')
+    [O14_Wavelength, O14_k] = readcol("../atmosphere/new_MK_extinction/Ozone_SerdyuchenkoGorshelevVersionJuly2013_223k.dat", 'ff')
+    O14_Wavelength = vac_to_air(O14_Wavelength)
     
+    new_ozone = interp1d(O14_Wavelength, O14_k, kind = 'linear')(B13_Wavelength)
+
+    new_ext = B13_k_Rayleigh*Rayleigh_norm + B13_k_Aerosol*aerosol_norm + new_ozone*ozone_norm
+
+    return B13_Wavelength, new_ext
