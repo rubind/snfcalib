@@ -3,9 +3,11 @@ import glob
 from astropy.io import fits
 import numpy as np
 from scipy.stats import scoreatpercentile
+from FileRead import format_file
 
 all_RA_Dec_obj = []
 all_obj_exptime = []
+all_obj_SNR = []
 
 for fl in tqdm.tqdm(glob.glob("filtered_extractions/Gregs_set/03-03/*/*/*")):
     
@@ -18,7 +20,8 @@ for fl in tqdm.tqdm(glob.glob("filtered_extractions/Gregs_set/03-03/*/*/*")):
         Dec = f[0].header["DEC"]
         obj = f[0].header["OBJECT"]
         all_obj_exptime.append([f[0].header["OBJECT"], f[0].header["EFFTIME"]])
-        
+        all_obj_SNR.append([obj, np.median(SNR)])
+
         found = 0
         for i in range(len(all_RA_Dec_obj)):
             if all_RA_Dec_obj[i][2] == obj:
@@ -41,14 +44,21 @@ for fl in tqdm.tqdm(glob.glob("filtered_extractions/Gregs_set/03-03/*/*/*")):
     f.close()
 
 all_obj_exptime = np.array(all_obj_exptime)
+all_obj_SNR = np.array(all_obj_SNR)
 
 
 f = open("all_RA_Dec_obj.txt", 'w')
+f.write("#RA Dec Star RA Dec MedianExp 10%Exp 90%Exp MedianSNR\n")
 for item in all_RA_Dec_obj:
     inds = np.where(all_obj_exptime[:,0] == item[2])
     median_exp = np.median(np.array(all_obj_exptime[:,1][inds], dtype=np.float64))
+    median_SNR = np.median(np.array(all_obj_SNR[:,1][inds], dtype=np.float64))
     low10 = scoreatpercentile(np.array(all_obj_exptime[:,1][inds], dtype=np.float64), 10.)
     high90 = scoreatpercentile(np.array(all_obj_exptime[:,1][inds], dtype=np.float64), 90.)
 
-    f.write("\t".join(item) + '\t' + str(median_exp) + '\t' + str(low10) + '\t' + str(high90) + '\n')
+
+
+    f.write(" ".join(item) + ' ' + str(median_exp) + ' ' + str(low10) + ' ' + str(high90) + ' ' + str(median_SNR) + '\n')
 f.close()
+
+format_file("all_RA_Dec_obj.txt")

@@ -10,6 +10,7 @@ import numpy as np
 from scipy.interpolate import interp1d
 import tqdm
 import subprocess
+import pickle
 
 def modelfn(P, passdata):
     [all_obs, all_dobs, all_airmasses, lambs] = passdata[0]
@@ -79,7 +80,7 @@ def read_atm():
 
 include_wave_shift = 1
 
-std_txt_dir = "filt_iter=3_more_CALSPEC_10-20_not_blinded_fundoffset_NERSC/standards_txt"
+std_txt_dir = "filt_iter=3_more_CALSPEC_noHD_6-21_not_blinded_fundoffset_INSTTEMP_bugfix/standards_txt" #"filt_iter=3_more_CALSPEC_10-20_not_blinded_fundoffset_NERSC/standards_txt"
 fits_dir = "filtered_extractions/Gregs_set/03-03_tellcorr%s/" % ("_wave_shift"*include_wave_shift)
 subprocess.getoutput("rm -fr " + fits_dir)
 subprocess.getoutput("cp -r filtered_extractions/Gregs_set/03-03 " + fits_dir)
@@ -89,7 +90,7 @@ n_coeff = 20
 
 all_standard_fns = {}
 
-for fl in glob.glob(std_txt_dir + "/*txt"):
+for fl in tqdm.tqdm(glob.glob(std_txt_dir + "/*txt")):
     [x, y] = readcol(fl, 'ff')
     ifn = interp1d(x, y, kind = 'linear')
     all_standard_fns[fl.split("/")[-1].split(".txt")[0]] = ifn
@@ -100,12 +101,22 @@ nonh2o_ifn, nonh2o_ifn_p, h2os_ifn, h2os_ifn_p = read_atm()
 pdf = PdfPages(fits_dir + "/tell_corr.pdf")
 f_all_atm = open(fits_dir + "/all_atm.txt", 'w')
 
+all_nt_grids = {}
+grid_airmasses = [1.0, 1.5, 2.0]
+grid_lambs = np.arange(6000., 18001., 2.)
+
+
+for key in grid_airmasses:
+    all_nt_grids[key] = []
+
 
 for nt in tqdm.tqdm(glob.glob(fits_dir + "/*/*")):
     all_obs = []
     all_dobs = []
     all_airmasses = []
     all_fls = []
+    
+    
 
     for fl in glob.glob(nt + "/*_2_038_100_*fits"):
         f = fits.open(fl)
@@ -171,13 +182,29 @@ for nt in tqdm.tqdm(glob.glob(fits_dir + "/*/*")):
 
         plt.subplot(2,1,2)
 
+
+
+
+        for key in grid_airmasses:
+            all_nt_grids[key].append(
+                nonh2o_ifn(grid_lambs*(1. + P[2]*0.0001))*(key*P[0])**nonh2o_ifn_p(grid_lambs*(1. + P[2]*0.0001))
+                + h2os_ifn(grid_lambs*(1. + P[2]*0.0001))*(key*P[1])**h2os_ifn_p(grid_lambs*(1. + P[2]*0.0001))
+                )
+
+
+            print(nonh2o_ifn(grid_lambs*(1. + P[2]*0.0001))*(key*P[0])**nonh2o_ifn_p(grid_lambs*(1. + P[2]*0.0001))  )
+
+
+
+
         for fl in glob.glob(nt + "/*_2_038_100_*fits"):
             f = fits.open(fl, 'update')
             airmass = f[0].header["AIRMASS"]
             crval = f[0].header["CRVAL1"]
             cdelt = f[0].header["CDELT1"]
             lambs = crval + cdelt*np.arange(float(len(f[0].data)))
-    
+
+            
           
             model = 1.
             model *= 10.**(0.4  *  nonh2o_ifn(lambs*(1. + P[2]*0.0001))*(airmass*P[0])**nonh2o_ifn_p(lambs*(1. + P[2]*0.0001)))
@@ -196,3 +223,9 @@ for nt in tqdm.tqdm(glob.glob(fits_dir + "/*/*")):
         plt.close()
 pdf.close()
 f_all_atm.close()
+
+for key in all_nt_grids:
+    all_nt_grids[key] = np.array(all_nt_grids[key])
+    print("grid", all_nt_grids[key].shape)
+
+pickle.dump([grid_lambs, grid_airmasses, all_nt_grids], open(fits_dir + "/model_grid.pickle", 'wb'))

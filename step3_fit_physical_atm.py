@@ -63,6 +63,9 @@ def atm_to_physical(waves, atm_k, linear_not_quad, title, ind):
     xlim = [mod_waves[0], mod_waves[-1]]
     plt.xlim(xlim)
 
+    if not linear_not_quad:
+        plt.ylim(0, plt.ylim()[1])
+
     plt.subplot(2,3,4+ind)
     plt.axhline(0, color = 'orange', zorder = 2)#'k', linewidth = 0.8)
 
@@ -119,13 +122,15 @@ mod_waves, modunc = atm_to_physical(waves, atm_k_unc, title = "Uncertainty in Me
 
 #atmR = (modplus1- modneg1)/2.
 
+
+
 fig.align_labels()
 plt.savefig("physical_fit.pdf", bbox_inches = 'tight')
 plt.close()
 
 
 #atmR = modplus1 - mod0
-
+"""
 plt.figure(figsize = (8, 18))
 plt.subplot(3,1,1)
 plt.plot(waves, atm_k_0 - mod0)
@@ -143,14 +148,18 @@ plt.plot(waves, modplus1 - mod0)
 plt.savefig("atm_fit_compare.pdf")
 plt.close()
 
+"""
+waves, atm_k_0, atm_k_sig, atm_k_unc
 
-
-
-
+ifn0 = interp1d(mod_waves, mod0, kind = 'linear')(waves)
+ifnR = interp1d(mod_waves, modR, kind = 'linear')(waves)
+ifnuc = interp1d(mod_waves, modunc, kind = 'linear')(waves)
 
 f = open("atm_table.tex", 'w')
-for i in range(len(mod_waves)):
-    towrite = ["%.2f" % mod_waves[i], "%.4f" % mod0[i], "%.4f" % modR[i], "%.4f" % modunc[i]]
+for i in np.argsort(waves):
+    towrite = ["%.2f" % waves[i],
+               "%.4f" % atm_k_0[i], "%.4f" % atm_k_sig[i], "%.4f" % atm_k_unc[i],
+               "%.4f" % ifn0[i], "%.4f" % ifnR[i], "%.4f" % ifnuc[i]]
     f.write(" & ".join(towrite) + '\\\\ \n')
 f.close()
 

@@ -52,10 +52,12 @@ def get_AB_mag(waves, fluxes):
         (int_waves*ifn(int_waves)).sum() / (0.10884806248/int_waves).sum()
         ) + 15*2.5
 
-for star, period in [["HD37725", 1e6], ["Feige56", 1e6], ["BD+174708", 219.19], ["LTT377", 999.87], ["BD+75325", 1e6], ["EG131", 1e6]]:
-    fls = np.sort(glob.glob("filt_iter=3_more_CALSPEC_6-21_not_blinded_fundoffset_bin40_more_tertiaries_NERSC/calibrated_spectra/" + star + ":*"))
-    if len(fls) == 0:
-        fls = np.sort(glob.glob("filt_iter=3_more_CALSPEC_noHD_6-21_EG131_tertiary_not_blinded_fundoffset_INSTTEMP_every20/calibrated_spectra/" + star + ":*"))
+for star, period in [["BD+174708", 219.19], ["EG131", 1e6]]:#[["HD37725", 1e6], ["Feige56", 1e6], ["BD+174708", 219.19], ["LTT377", 999.87], ["BD+75325", 1e6], ["EG131", 1e6]]:
+    #fls = np.sort(glob.glob("filt_iter=3_more_CALSPEC_6-21_not_blinded_fundoffset_bin40_more_tertiaries_NERSC/calibrated_spectra/" + star + ":*"))
+    #if len(fls) == 0:
+    #    fls = np.sort(glob.glob("filt_iter=3_more_CALSPEC_noHD_6-21_EG131_tertiary_not_blinded_fundoffset_INSTTEMP_every20/calibrated_spectra/" + star + ":*"))
+
+    fls = np.sort(glob.glob("*tertiary_not_blinded_fundoffset_INSTTEMP*/calibrated_spectra/" + star + ":*"))
 
     dates = []
     Vmags = []
@@ -100,7 +102,7 @@ for star, period in [["HD37725", 1e6], ["Feige56", 1e6], ["BD+174708", 219.19], 
     print(fit)
     
     plt.fill_between(mod_x, np.median(fit_params["mod_y"], axis = 0) - np.std(fit_params["mod_y"], axis= 0),
-                     np.median(fit_params["mod_y"], axis= 0) + np.std(fit_params["mod_y"], axis= 0), alpha = 0.2, label = "slope: %.2g +- %.2g" % (np.median(fit_params["a"]), np.std(fit_params["a"])))
+                     np.median(fit_params["mod_y"], axis= 0) + np.std(fit_params["mod_y"], axis= 0), alpha = 0.2, label = "slope: %.3g +- %.3g" % (np.median(fit_params["a"]), np.std(fit_params["a"])))
 
     plt.legend(loc = 'best')
 
