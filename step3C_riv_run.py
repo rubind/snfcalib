@@ -23,7 +23,7 @@ f = open("phot.sh", 'w')
 f.write("""#!/bin/bash
 #SBATCH --job-name=example
 #SBATCH --partition=shared
-#SBATCH --time=1-12:00:00 ## time format is DD-HH:MM:SS
+#SBATCH --time=1-20:00:00 ## time format is DD-HH:MM:SS
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=24G # Memory per node my job requires
