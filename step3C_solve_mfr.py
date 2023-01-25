@@ -2,6 +2,8 @@ import pystan
 import pickle
 import numpy as np
 import sys
+from subprocess import getoutput
+
 
 stan_code = """
 data {
@@ -97,13 +99,15 @@ stan_data = dict(n_zps = len(all_stan["all_ZP_names"]),
 #    stan_data["obs_dmags"] = -2.5*np.log10(all_stan["betadfluxes"]/all_stan["betafluxes"])
 
 
+hostname = getoutput("hostname")
+
 try:
-    sm, sc = pickle.load(open("stan.pickle", 'rb'))
+    sm, sc = pickle.load(open("stan_" + hostname + ".pickle", 'rb'))
     if sc != stan_code:
         time_to_raise
 except:
     sm = pystan.StanModel(model_code=stan_code)
-    pickle.dump([sm, stan_code], open("stan.pickle", 'wb'))
+    pickle.dump([sm, stan_code], open("stan" + hostname + ".pickle", 'wb'))
     
 fit = sm.sampling(data=stan_data, iter=n_iter, chains=4, refresh = 10)
 fit_params = fit.extract(permuted = True)
