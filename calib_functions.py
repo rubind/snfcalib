@@ -505,7 +505,7 @@ def read_data():
     settings = read_params("paramfile.txt", single_vals = ["uncertainty_floor", "SNIFS_in_counts", "uncertainty_on_fundamental",
                                                            "bad_list_file", "start_from_samples", "input_files", "blue_name", "red_name", "run_mcmc", "robust_gray",
                                                            "fix_XY", "minimum_SNR", "minimum_quadSNR", "cuts_to_apply", "airmass_key", "min_obs_per_night",
-                                                           "min_airmass_range", "max_centroid", "BD+17_bin_count", "fund_standard_prefix"],
+                                                           "min_airmass_range", "max_centroid", "BD+17_bin_count", "fund_standard_prefix", "standard_prefix"],
                            list_vals = ["use_only_these_stars", "exclude_these_stars", "fund_standard_list", "fund_standard_suffix", "calibrate_these_targets"])
 
     if "blue_name" not in settings:
@@ -565,7 +565,7 @@ def read_data():
                 else:
                     flux = read_file(settings["fund_standard_prefix"] + "/" + fund_standard + suff, [0, 1], stan_data["lambs"], norm =1.e15) # Absolute calibration of a star
                 found_fund = 1
-        assert found_fund, fund_standard
+        assert found_fund, fund_standard + " missing file"
 
         #bad_flux_inds = where((flux == 0) + (isnan(flux)))
         #good_flux_inds = where((flux != 0)*(1 - isnan(flux)))
@@ -688,11 +688,16 @@ def read_data():
 
         try:
             print("Reading initial standard ", standard, read_standard)
-            std_flux = read_file("../standards/" + read_standard + ".fits", ["WAVELENGTH", "FLUX"], stan_data["lambs"], norm =1.e15)
+            std_flux = read_file(settings["standard_prefix"] + "/" + read_standard + ".fits", ["WAVELENGTH", "FLUX"], stan_data["lambs"], norm =1.e15)
         except:
-            print("Something went wrong! Trying ascii file! ", standard, read_standard)
-            std_flux = read_file("../standards/" + read_standard + ".ascii", [0,1], stan_data["lambs"], norm =1.e15)
+            try:
+                print("Something went wrong! Trying ascii file! ", standard, read_standard)
+                std_flux = read_file(settings["standard_prefix"] + "/" + read_standard + ".ascii", [0,1], stan_data["lambs"], norm =1.e15)
+            except:
+                print("Something went wrong! Trying txt file! ", standard, read_standard)
+                std_flux = read_file(settings["standard_prefix"] + "/" + read_standard + ".txt", [0,1], stan_data["lambs"], norm =1.e15)
 
+                
         good_inds = where(std_flux > 0)
         bad_inds = where(std_flux == 0)
         std_flux[bad_inds] = std_flux[good_inds].min()

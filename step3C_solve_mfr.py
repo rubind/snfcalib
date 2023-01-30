@@ -1,3 +1,5 @@
+import multiprocessing
+multiprocessing.set_start_method("fork")
 import pystan
 import pickle
 import numpy as np
@@ -5,101 +7,132 @@ import sys
 from subprocess import getoutput
 
 
+def initfn():
+    init_mags = []
+    for i in range(stan_data["n_stars"]):
+        inds = np.where(np.array(stan_data["all_star_inds"]) == i)
+        init_mags.append(
+            np.median(np.array(stan_data["all_instr_mags"])[inds])
+            )
+
+    print("init_mags", init_mags[:5])
+        
+    return dict(mags = init_mags,
+                ZPs = np.random.normal(size = stan_data["n_ZP"])*0.05,
+                delta_grays = [0.0]*stan_data["n_delta_gray"],
+                sig_in = 0.02 + np.random.random()*0.01,
+                sig_out = 0.5 + np.random.random()*0.2,
+                out_frac = 0.05,
+                atm_k = [0.05]*3)
+
+
 stan_code = """
 data {
-    int the_max;
+    int ref_ZP_inds[3];
 
-    int n_zps;
+    int n_ZP;
     int n_stars;
     int n_obs;
+    int n_delta_gray;
+    int n_night;
 
-    int <lower = 0, upper = n_stars - 1> star_inds[n_obs];
-    int <lower = 0, upper = n_zps - 1> zp_inds[n_obs];
-    
+    int <lower = 0, upper = n_stars - 1> all_star_inds[n_obs];
+    int <lower = 0, upper = n_ZP - 1> all_ZP_inds[n_obs];
+    int <lower = 0, upper = n_delta_gray - 1> all_delta_gray_inds[n_obs];
+    int <lower = 0, upper = 2> all_filt_inds[n_obs];
+    int <lower = 0, upper = n_night - 1> all_delta_gray_night_inds[n_delta_gray];
 
-    vector [n_obs] obs_mags;
-    vector [n_obs] obs_dmags;
-    vector [n_obs] obs_airmasses;
-
-    int incl [n_obs]; // 1 for include, 0 for exclude
+    vector [n_obs] all_instr_mags;
+    vector [n_obs] all_instr_dmags;
+    vector [n_obs] all_airmasses;
 }
 
 parameters {
     vector [n_stars] mags;
-    vector [n_zps] zps;
+    vector [n_ZP] ZPs;
+    vector [n_delta_gray] delta_grays;
     
 
     real<lower = 0.002, upper = 0.05> sig_in;
     real<lower = 0.1, upper = 1> sig_out;
     real<lower = 0.005, upper = 0.15> out_frac;
-    real<lower = -0.9, upper = 0.9> atm_k;
+    vector <lower = -0.9, upper = 0.9> [3] atm_k;
 }
 
 
 model {
     vector [n_obs] model_mags;
+    vector [n_night] delta_gray_sums;
+    vector [n_ZP] tmp_ZPs;
+
+    for (i in 1:n_ZP) {
+        tmp_ZPs[i] = ZPs[i];
+    }
+
+    tmp_ZPs[ref_ZP_inds[1]+1] = 0;
+    tmp_ZPs[ref_ZP_inds[2]+1] = 0;
+    tmp_ZPs[ref_ZP_inds[3]+1] = 0;
+
+    ZPs[ref_ZP_inds[1]+1] ~ normal(0., 0.001);
+    ZPs[ref_ZP_inds[2]+1] ~ normal(0., 0.001);
+    ZPs[ref_ZP_inds[3]+1] ~ normal(0., 0.001);
+
+    ZPs ~ normal(0, 1);
 
     for (i in 1:n_obs) {
-        if (incl[i] == 1) {
-            model_mags[i] = mags[star_inds[i] + 1] - zps[zp_inds[i] + 1] + obs_airmasses[i]*atm_k;
-        }
+        model_mags[i] = mags[all_star_inds[i] + 1] - tmp_ZPs[all_ZP_inds[i] + 1] + all_airmasses[i]*atm_k[all_filt_inds[i] + 1] + delta_grays[all_delta_gray_inds[i] + 1];
     }
 
     for (i in 1:n_obs) {
-        if (incl[i] == 1) {
-            target += log_sum_exp(   log(1 - out_frac) + normal_lpdf(obs_mags[i] | model_mags[i], sqrt(obs_dmags[i]^2 + sig_in^2)),
-                                     log(out_frac) + normal_lpdf(obs_mags[i] | model_mags[i], sqrt(obs_dmags[i]^2 + sig_out^2))   );
-        }
+    //    all_instr_mags[i] ~ normal(model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_in^2));
+        target += log_sum_exp(   log(1 - out_frac) + normal_lpdf(all_instr_mags[i] | model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_in^2)),
+                                     log(out_frac) + normal_lpdf(all_instr_mags[i] | model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_out^2))   );
     }
 
-    zps[the_max + 1] ~ normal(0, 0.001);
-    zps ~ normal(0, 1);
+    for (i in 1:n_night) {
+        delta_gray_sums[i] = 0;
+    }
+
+    for (i in 1:n_delta_gray) {
+        delta_gray_sums[all_delta_gray_night_inds[i] + 1] += delta_grays[i];
+    }
+
+    delta_gray_sums ~ normal(0, 0.001);
+
     mags ~ normal(-5, 10);
+    delta_grays ~ normal(0, 2);
 }
 """
 
 
 all_stan = pickle.load(open(sys.argv[1], 'rb'))
+
 n_iter = int(sys.argv[2])
-include_nonphoto = int(sys.argv[3])
-fitbeta = int(sys.argv[4])
-assert fitbeta != 0
 
-pfl_name = sys.argv[1].replace("all_stan", "fit_params").replace(".", "_it=" + str(n_iter) + "_includeNP=" + str(include_nonphoto) + "_fitbeta=" + str(fitbeta) + ".")
-assert sys.argv[1] != pfl_name
+pfl_name = sys.argv[1].replace(".pickle", "n_iter=%05i.pickle" % n_iter)
+print("sys.argv", sys.argv)
 
-
-print("sys.argv[1], pfl_name", sys.argv[1], pfl_name)
+stan_data = {}
 
 for key in all_stan:
-    print(key)
 
-if include_nonphoto:
-    incl = [1]*len(all_stan["airmasses"])
-else:
-    incl = all_stan["photos"]
+    try:
+        all_stan[key][0] + 1
+        good_key = 1
+    except:
+        try:
+            all_stan[key] + 1
+            good_key = 1
+        except:
+            good_key = 0
 
-
-stan_data = dict(n_zps = len(all_stan["all_ZP_names"]),
-                 n_stars = len(all_stan["obj_star_unique_enough_nights"]),
-                 n_obs = len(all_stan["airmasses"]),
-            
-                 the_max = all_stan["the_max"],
-     
-                 star_inds = all_stan["obj_star_inds"],
-                 zp_inds = all_stan["zp_inds"],
-                 
-                 obs_mags = -2.5*np.log10(all_stan["fluxes"]/all_stan["exptimes"]),
-                 obs_dmags = 2.5/np.log(10.) * all_stan["dfluxes"]/all_stan["fluxes"],
-                 obs_airmasses = all_stan["airmasses"],
-                 incl = incl)
-
-#if fitbeta:
-#    stan_data["obs_mags"] = -2.5*np.log10(all_stan["betafluxes"]/all_stan["exptimes"])
-#    stan_data["obs_dmags"] = -2.5*np.log10(all_stan["betadfluxes"]/all_stan["betafluxes"])
-
+    print(key, "copying to Stan"*good_key)
+    if good_key:
+        stan_data[key] = all_stan[key]
+    
 
 hostname = getoutput("hostname")
+
 
 try:
     sm, sc = pickle.load(open("stan_" + hostname + ".pickle", 'rb'))
@@ -107,11 +140,15 @@ try:
         time_to_raise
 except:
     sm = pystan.StanModel(model_code=stan_code)
-    pickle.dump([sm, stan_code], open("stan" + hostname + ".pickle", 'wb'))
+    pickle.dump([sm, stan_code], open("stan_" + hostname + ".pickle", 'wb'))
     
-fit = sm.sampling(data=stan_data, iter=n_iter, chains=4, refresh = 10)
+fit = sm.sampling(data=stan_data, iter=n_iter, chains=4, refresh = 10, init = initfn)
 fit_params = fit.extract(permuted = True)
 
-pickle.dump((all_stan, stan_data, fit_params), open(pfl_name, 'wb'))
+pickle.dump((all_stan, fit_params), open(pfl_name, 'wb'))
+
+for i in range(stan_data["n_delta_gray"]):
+    print("all_delta_gray_names", all_stan["all_delta_gray_names"][i], np.median(fit_params["delta_grays"][:,i]), np.std(fit_params["delta_grays"][:,i], ddof=1))
 
 print(fit)
+
