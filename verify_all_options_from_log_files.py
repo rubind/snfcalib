@@ -21,4 +21,5 @@ for log1000 in tqdm.tqdm(glob.glob("*/log*1000*")):
             if key != "ind" and key != "suff":
                 #assert namespace1000[key] == namespace[key], log1000 + " " + key
                 if namespace1000.get(key, None) != namespace.get(key, None):
-                    print(key, log1000.split("/")[0], namespace1000.get(key, None), namespace.get(key, None))
+                    if key != "iter":
+                        print(key, log1000.split("/")[0], namespace1000.get(key, None), namespace.get(key, None))

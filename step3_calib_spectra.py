@@ -3,8 +3,10 @@ import pickle
 import numpy as np
 import subprocess
 import tqdm
-from FileRead import writecol
+from FileRead import readcol, writecol
 import sys
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_pdf import PdfPages
 
 for this_dr in sys.argv[1:]:
 
@@ -59,7 +61,9 @@ for this_dr in sys.argv[1:]:
     
     assert len(spectra) == len(targets)
     assert len(spectra) == len(dates)
-    
+
+
+        
     for i in range(len(spectra)):
         writecol(this_dr + "/calibrated_spectra/" + targets[i] + ":" + fl_names[i] + ".txt", [wavelengths, spectra[i], dspectra[i]])
         f = open(this_dr + "/calibrated_spectra/" + targets[i] + ":" + fl_names[i] + ".txt", 'r')
@@ -72,3 +76,17 @@ for this_dr in sys.argv[1:]:
         f.write(lines)
         f.close()
 
+    pdf = PdfPages(this_dr + "/calibrated_spectra/all_spectra.pdf")
+    
+    for targ in np.unique(targets):
+        plt.figure(figsize = (12, 8))
+        
+        for fl in glob.glob(this_dr + "/calibrated_spectra/" + targ + ":*txt"):
+            [x, y, sigy] = readcol(fl, 'fff')
+            
+            plt.fill_between(x, y-sigy, y+sigy, alpha = 0.25)
+        plt.title(targ)
+        
+        pdf.savefig()
+        plt.close()
+    pdf.close()
