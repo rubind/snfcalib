@@ -9,7 +9,7 @@ def check_bad(find_incomplete = 0):
 
     for fl in tqdm.tqdm(glob.glob("log_[0-9][0-9][0-9][0-9]*.txt")):
         print(fl + ":")
-        lines = subprocess.getoutput("grep est_standards_par " + fl + " | grep '\['").split('\n')
+        lines = subprocess.getoutput("grep " + find_par + " " + fl + " | grep '\['").split('\n')
     
         if len(lines) <= 1:
             if find_incomplete:
@@ -33,6 +33,13 @@ def check_bad(find_incomplete = 0):
     return bad_inds
 
 find_incomplete = int(sys.argv[1])
+
+try:
+    find_par = sys.argv[2]
+except:
+    find_par = "est_standards_par"
+print("finding", find_par)
+
 bad_inds = check_bad(find_incomplete = find_incomplete)
 
 print(" ".join(bad_inds))

@@ -2,12 +2,19 @@ from numpy import *
 import glob
 import subprocess
 from FileRead import readcol
+import sys
 
 def do_it(cmd):
     print(cmd)
     print(subprocess.getoutput(cmd))
     
 
+if len(sys.argv) == 1:
+    key_to_grep = "est_standards"
+else:
+    key_to_grep = sys.argv[1]
+
+print("key_to_grep", key_to_grep)
     
 
 for ind in arange(0., 2400.):
@@ -19,7 +26,7 @@ for ind in arange(0., 2400.):
         best_fl = None
 
         for fl in globs:
-            grepout = subprocess.getoutput("grep est_standards " + fl + " | grep '  '").split('\n')
+            grepout = subprocess.getoutput("grep " + key_to_grep + " " + fl + " | grep '  '").split('\n')
             
             for line in grepout:
                 parsed = line.split(None)
