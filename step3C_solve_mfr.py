@@ -20,9 +20,9 @@ def initfn():
     return dict(mags = init_mags,
                 ZPs = np.random.normal(size = stan_data["n_ZP"])*0.05,
                 delta_grays = [0.0]*stan_data["n_delta_gray"],
-                sig_in = 0.02 + np.random.random(size = 3)*0.01,
-                sig_out = 0.5 + np.random.random(size = 3)*0.2,
-                out_frac = [0.05]*3,
+                sig_in = 0.02 + np.random.random()*0.01,
+                sig_out = 0.5 + np.random.random()*0.2,
+                out_frac = 0.05,
                 atm_k = [0.05]*3)
 
 
@@ -53,9 +53,9 @@ parameters {
     vector [n_delta_gray] delta_grays;
     
 
-    vector <lower = 0.002, upper = 0.05> [3] sig_in;
-    vector <lower = 0.1, upper = 1> [3] sig_out;
-    vector <lower = 0.005, upper = 0.15> [3] out_frac;
+    real<lower = 0.002, upper = 0.05> sig_in;
+    real<lower = 0.1, upper = 1> sig_out;
+    real<lower = 0.005, upper = 0.15> out_frac;
     vector <lower = -0.9, upper = 0.9> [3] atm_k;
 }
 
@@ -84,9 +84,9 @@ model {
     }
 
     for (i in 1:n_obs) {
-    //    all_instr_mags[i] ~ normal(model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_in[all_filt_inds[i] + 1]^2));
-        target += log_sum_exp(   log(1 - out_frac[all_filt_inds[i] + 1]) + normal_lpdf(all_instr_mags[i] | model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_in[all_filt_inds[i] + 1]^2)),
-                                     log(out_frac[all_filt_inds[i] + 1]) + normal_lpdf(all_instr_mags[i] | model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_out[all_filt_inds[i] + 1]^2))   );
+    //    all_instr_mags[i] ~ normal(model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_in^2));
+        target += log_sum_exp(   log(1 - out_frac) + normal_lpdf(all_instr_mags[i] | model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_in^2)),
+                                     log(out_frac) + normal_lpdf(all_instr_mags[i] | model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_out^2))   );
     }
 
     for (i in 1:n_night) {

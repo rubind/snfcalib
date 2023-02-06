@@ -1,10 +1,11 @@
 import pickle
 import numpy as np
 from subprocess import getoutput
+from FileRead import readcol
 
-n_night = 10
-n_targ = 10
-n_stars_per_targ_filt = 10
+n_night = 20
+n_targ = 20
+n_stars_per_targ_filt = 5
 filts = ["122", "123", "124"]
 
 true_mags = {}
@@ -20,6 +21,11 @@ for targ in range(n_targ):
 
 getoutput("rm -fr MFR_phot")
 
+[nights] = readcol("../filtered_extractions/Pnights_incomplete.txt", 'a')
+if len(nights) > n_night:
+    print("Real file found!")
+    assert 0
+    
 f = open("../filtered_extractions/Pnights_incomplete.txt", 'w')
 
 for night in range(n_night):
