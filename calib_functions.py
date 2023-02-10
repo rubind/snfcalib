@@ -126,6 +126,27 @@ def read_snf_fits(the_file2, the_file4, nlamb, settings, blue_lambs, red_lambs):
     return fluxes, weights
 
 
+def glob_most_recent(globstr):
+    fls = glob.glob(globstr)
+    print("Total matching", len(fls))
+    prefixes = [item[:-8] for item in fls]
+    unique_prefixes = list(set(prefixes))
+
+
+    all_fls_to_return = []
+    for prefix in unique_prefixes:
+        fls = glob.glob(prefix + "*")
+        fls.sort()
+
+        versions = [int(item[-8:-5]) for item in fls]
+        assert versions[-1] == max(versions)
+
+        all_fls_to_return.append(fls[-1])
+    print("Latest", len(all_fls_to_return))
+    return all_fls_to_return
+
+
+
 def str_to_HA(thestr):
     if thestr[0] == "-":
         thesign = -1
