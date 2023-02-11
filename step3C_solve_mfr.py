@@ -5,6 +5,7 @@ import pickle
 import numpy as np
 import sys
 from subprocess import getoutput
+import tqdm
 
 
 def initfn():
@@ -23,12 +24,12 @@ def initfn():
                 sig_in = 0.02 + np.random.random()*0.01,
                 sig_out = 0.5 + np.random.random()*0.2,
                 out_frac = 0.05,
-                atm_k = [0.05]*3)
+                atm_k = [0.05]*8)
 
 
 stan_code = """
 data {
-    int ref_ZP_inds[3];
+    int ref_ZP_inds[8];
 
     int n_ZP;
     int n_stars;
@@ -39,7 +40,7 @@ data {
     int <lower = 0, upper = n_stars - 1> all_star_inds[n_obs];
     int <lower = 0, upper = n_ZP - 1> all_ZP_inds[n_obs];
     int <lower = 0, upper = n_delta_gray - 1> all_delta_gray_inds[n_obs];
-    int <lower = 0, upper = 2> all_filt_inds[n_obs];
+    int <lower = 0, upper = 7> all_filt_inds[n_obs];
     int <lower = 0, upper = n_night - 1> all_delta_gray_night_inds[n_delta_gray];
 
     vector [n_obs] all_instr_mags;
@@ -53,10 +54,10 @@ parameters {
     vector [n_delta_gray] delta_grays;
     
 
-    real<lower = 0.002, upper = 0.05> sig_in;
-    real<lower = 0.1, upper = 1> sig_out;
-    real<lower = 0.005, upper = 0.15> out_frac;
-    vector <lower = -0.9, upper = 0.9> [3] atm_k;
+    vector <lower = 0.002, upper = 0.05> [8] sig_in;
+    vector <lower = 0.1, upper = 1> [8] sig_out;
+    vector <lower = 0.005, upper = 0.15> [8] out_frac;
+    vector <lower = -0.9, upper = 0.9> [8] atm_k;
 }
 
 
@@ -69,13 +70,10 @@ model {
         tmp_ZPs[i] = ZPs[i];
     }
 
-    tmp_ZPs[ref_ZP_inds[1]+1] = 0;
-    tmp_ZPs[ref_ZP_inds[2]+1] = 0;
-    tmp_ZPs[ref_ZP_inds[3]+1] = 0;
-
-    ZPs[ref_ZP_inds[1]+1] ~ normal(0., 0.001);
-    ZPs[ref_ZP_inds[2]+1] ~ normal(0., 0.001);
-    ZPs[ref_ZP_inds[3]+1] ~ normal(0., 0.001);
+    for (i in 1:8) {
+        tmp_ZPs[ref_ZP_inds[i]+1] = 0;
+        ZPs[ref_ZP_inds[i]+1] ~ normal(0., 0.001);
+    }
 
     ZPs ~ normal(0, 1);
 
@@ -84,9 +82,8 @@ model {
     }
 
     for (i in 1:n_obs) {
-    //    all_instr_mags[i] ~ normal(model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_in^2));
-        target += log_sum_exp(   log(1 - out_frac) + normal_lpdf(all_instr_mags[i] | model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_in^2)),
-                                     log(out_frac) + normal_lpdf(all_instr_mags[i] | model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_out^2))   );
+        target += log_sum_exp(   log(1 - out_frac[all_filt_inds[i] + 1]) + normal_lpdf(all_instr_mags[i] | model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_in[all_filt_inds[i] + 1]^2)),
+                                     log(out_frac[all_filt_inds[i] + 1]) + normal_lpdf(all_instr_mags[i] | model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_out[all_filt_inds[i] + 1]^2))   );
     }
 
     for (i in 1:n_night) {
