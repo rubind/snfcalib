@@ -93,6 +93,14 @@ compute_basis.py calls LBLRTM through TellFit. Installs from Git (not pip) under
 atmosphere_fit_lbl.py # Makes atmosphere model
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Solving MFR network:
+
+python step3_make_synth_MFRs_to_include_short.py
+python step3B_solve_mfr.py 2
+python step3C_solve_mfr.py whatever.pickle 2000
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 MFR filters:
 
 F1 is bluest (generally not used)	3971A
