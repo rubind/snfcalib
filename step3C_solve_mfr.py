@@ -46,6 +46,8 @@ data {
     vector [n_obs] all_instr_mags;
     vector [n_obs] all_instr_dmags;
     vector [n_obs] all_airmasses;
+
+    int synth_mag_ind [n_stars];
 }
 
 parameters {
@@ -55,9 +57,12 @@ parameters {
     
 
     vector <lower = 0.002, upper = 0.05> [8] sig_in;
-    vector <lower = 0.1, upper = 1> [8] sig_out;
+    vector <lower = 0.1> [8] sig_out;
     vector <lower = 0.005, upper = 0.15> [8] out_frac;
     vector <lower = -0.9, upper = 0.9> [8] atm_k;
+
+    vector [5] synth_mag_0;
+    real <lower = 0.001> R_synth_mag;
 }
 
 
@@ -86,6 +91,13 @@ model {
                                      log(out_frac[all_filt_inds[i] + 1]) + normal_lpdf(all_instr_mags[i] | model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_out[all_filt_inds[i] + 1]^2))   );
     }
 
+    for (i in 1:n_stars) {
+        if (synth_mag_ind[i] < 10) {
+            mags[i] ~ normal(synth_mag_0[synth_mag_ind[i] + 1], R_synth_mag);
+        }
+    }
+
+
     for (i in 1:n_night) {
         delta_gray_sums[i] = 0;
     }
@@ -98,6 +110,8 @@ model {
 
     mags ~ normal(-5, 10);
     delta_grays ~ normal(0, 2);
+    R_synth_mag ~ normal(0., 0.1);
+    sig_out ~ normal(0, 1);
 }
 """
 
@@ -108,6 +122,16 @@ n_iter = int(sys.argv[2])
 
 pfl_name = sys.argv[1].replace(".pickle", "n_iter=%05i.pickle" % n_iter)
 print("sys.argv", sys.argv)
+
+
+all_stan["synth_mag_ind"] = []
+for item in all_stan["all_star_names"]:
+    if "UBVRI".count(item[1][-1]):
+        print(item)
+        all_stan["synth_mag_ind"].append("UBVRI".index(item[1][-1]))
+    else:
+        all_stan["synth_mag_ind"].append(10)
+        
 
 stan_data = {}
 
