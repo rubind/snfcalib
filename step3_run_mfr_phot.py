@@ -16,7 +16,7 @@ def number_running():
 
 pwd = subprocess.getoutput("pwd")
 print("Glob...")
-fls = glob.glob("/home/scpdata08/snfactory/snf-0300/sps/snovae/SRBregister/Prod/03-00/*/*/*_1_12[234]_000_03-??_???.fits")
+fls = glob.glob("/home/scpdata08/snfactory/snf-0300/sps/snovae/SRBregister/Prod/03-00/*/*/*_1_12[1234]_000_03-??_???.fits")
 
 print(len(fls), "fls found")
 
@@ -34,7 +34,7 @@ while files_that_ran > 0:
 
             f = open("phot.sh", 'w')
             f.write("cd " + pwd + '\n')
-            f.write("python ../mfr_phot.py " + fl + '\n')
+            f.write("python ../step3_mfr_phot.py " + fl + '\n')
             f.close()
         
             while number_running() > 50:

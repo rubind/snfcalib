@@ -5,6 +5,7 @@ import tqdm
 from calib_functions import glob_most_recent
 import glob
 import subprocess
+from FileRead import file_to_fn
 
 
 def get_mag_bins(fl):
@@ -39,8 +40,8 @@ def get_mag_bins(fl):
             flux_sums.append(flux[inds].sum()/len_inds)
             flux_sum_uncs.append(np.sqrt(np.dot(errs[inds], errs[inds])) / len_inds)
 
-    flux_sums = np.array(flux_sums)/1000.
-    flux_sum_uncs = np.array(flux_sum_uncs)/1000.
+    flux_sums = np.array(flux_sums)
+    flux_sum_uncs = np.array(flux_sum_uncs)
 
     return dict(flux_sums = flux_sums, flux_sum_uncs = flux_sum_uncs, airmass = airmass, exptime = exptime)
 
@@ -51,9 +52,21 @@ filts = [[3300,4102],
          [6289,7607],
          [7607,9200]]
 
+filt_names = "UBVRI"
+
 standards_list = glob.glob("standards_txt_R22/*")
 standards_list = [item.split("/")[-1].split(".txt")[0] for item in standards_list]
 print("standards_list", standards_list)
+
+standard_fluxes = {}
+for fl in glob.glob("standards_txt_R22/*"):
+    ifn = file_to_fn(fl, kind = 'linear')
+
+    for i in range(len(filts)):
+        intlambs = np.arange(filts[i][0], filts[i][1] + 1.)
+        standard_fluxes[(fl.split("/")[-1].split(".txt")[0], filt_names[i])] = np.sum(ifn(intlambs)*intlambs/100000)
+
+print("standard_fluxes", standard_fluxes)
 
 
 for fl in tqdm.tqdm(glob_most_recent("/home/scpdata08/snfactory/snf-0303/sps/snovae/SRBregister/Prod/03-03/??/???/*_038_100_*fits")):
@@ -67,7 +80,7 @@ for fl in tqdm.tqdm(glob_most_recent("/home/scpdata08/snfactory/snf-0303/sps/sno
         just_fl = fl.split("/")[-1]
 
         mag_bins = get_mag_bins(fl)
-        if len(mag_bins) == 2:
+        if len(mag_bins["flux_sums"]) == 2:
             mag_names = "UB"
         else:
             mag_names = "VRI"
@@ -76,8 +89,9 @@ for fl in tqdm.tqdm(glob_most_recent("/home/scpdata08/snfactory/snf-0303/sps/sno
 
         for i in range(len(mag_bins["flux_sums"])):
             all_data = dict(objects = [OBJECT], nights = [just_fl[:6]], xs = [np.random.random()*0.1], ys = [np.random.random()*0.1],
-                            all_airmasses = [mag_bins["airmass"]],
-                            fluxes = [mag_bins["flux_sums"][i]], dfluxes = [mag_bins["flux_sum_uncs"][i]], exptimes = [mag_bins["exptime"]])
+                            airmasses = [mag_bins["airmass"]],
+                            fluxes = [mag_bins["flux_sums"][i]/standard_fluxes[(OBJECT, mag_names[i])]],
+                            dfluxes = [mag_bins["flux_sum_uncs"][i]/standard_fluxes[(OBJECT, mag_names[i])]], exptimes = [mag_bins["exptime"]])
             
             print("all_data", all_data)
 
