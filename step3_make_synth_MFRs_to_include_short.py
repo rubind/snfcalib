@@ -143,6 +143,7 @@ for fl in tqdm.tqdm(all_fls):
         just_fl = fl.split("/")[-1]
 
         mag_bins = get_mag_bins(fl, median_B_response = median_B_response, median_R_response = median_R_response)
+
         if len(mag_bins["flux_sums"]) == 2:
             mag_names = "UB"
         else:
@@ -151,20 +152,24 @@ for fl in tqdm.tqdm(all_fls):
         # MFR_phot/10/209/10_209_060_003_1_124_000_03-00_000.pickle
 
         for i in range(len(mag_bins["flux_sums"])):
-            all_data = dict(objects = [OBJECT], nights = [just_fl[:6]], xs = [np.random.random()*0.1], ys = [np.random.random()*0.1],
-                            airmasses = [mag_bins["airmass"]],
-                            fluxes = [mag_bins["flux_sums"][i]],
-                            dfluxes = [mag_bins["flux_sum_uncs"][i]], exptimes = [mag_bins["exptime"]])
+            if mag_bins["flux_sum_uncs"][i] < mag_bins["flux_sums"][i]*0.05:
+
+                all_data = dict(objects = [OBJECT], nights = [just_fl[:6]], xs = [np.random.random()*0.1], ys = [np.random.random()*0.1],
+                                airmasses = [mag_bins["airmass"]],
+                                fluxes = [mag_bins["flux_sums"][i]],
+                                dfluxes = [mag_bins["flux_sum_uncs"][i]], exptimes = [mag_bins["exptime"]])
             
-            print("all_data", all_data)
+                print("all_data", all_data)
 
-            wd = "MFR_phot/" + "/".join(just_fl.split("_")[:2]) + "/"
-            subprocess.getoutput("mkdir -p " + wd)
-            
-            print(wd)
-
-            new_code = "_1_12" + mag_names[i] + "_000_"
-            newpfl = just_fl.replace("_2_038_100_", new_code).replace("_4_038_100_", new_code).split(".")[0] + ".pickle"
-            print("newpfl", newpfl)
-
-            pickle.dump(all_data, open(wd + newpfl, 'wb'))
+                wd = "MFR_phot/" + "/".join(just_fl.split("_")[:2]) + "/"
+                subprocess.getoutput("mkdir -p " + wd)
+                
+                print(wd)
+                
+                new_code = "_1_12" + mag_names[i] + "_000_"
+                newpfl = just_fl.replace("_2_038_100_", new_code).replace("_4_038_100_", new_code).split(".")[0] + ".pickle"
+                print("newpfl", newpfl)
+                
+                pickle.dump(all_data, open(wd + newpfl, 'wb'))
+            else:
+                print("Too noisy!", just_fl)
