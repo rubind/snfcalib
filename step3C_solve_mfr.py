@@ -67,7 +67,8 @@ parameters {
 }
 
 
-model {
+XXXXX
+
     vector [n_obs] model_mags;
     vector [n_night] delta_gray_sums;
     vector [n_ZP] tmp_ZPs;
@@ -78,14 +79,22 @@ model {
 
     for (i in 1:n_filt) {
         tmp_ZPs[ref_ZP_inds[i]+1] = 0;
-        ZPs[ref_ZP_inds[i]+1] ~ normal(0., 0.001);
     }
 
-    ZPs ~ normal(0, 1);
+
+    for (i in 1:n_night) {
+        delta_gray_sums[i] = 0;
+    }
+
+    for (i in 1:n_delta_gray) {
+        delta_gray_sums[all_delta_gray_night_inds[i] + 1] += delta_grays[i];
+    }
 
     for (i in 1:n_obs) {
         model_mags[i] = mags[all_star_inds[i] + 1] - tmp_ZPs[all_ZP_inds[i] + 1] + all_airmasses[i]*atm_k[all_filt_inds[i] + 1] + delta_grays[all_delta_gray_inds[i] + 1];
     }
+
+YYYYY
 
     for (i in 1:n_obs) {
         target += log_sum_exp(   log(1 - out_frac[all_filt_inds[i] + 1]) + normal_lpdf(all_instr_mags[i] | model_mags[i], sqrt(all_instr_dmags[i]^2 + sig_in[all_filt_inds[i] + 1]^2)),
@@ -99,16 +108,13 @@ model {
     }
 
 
-    for (i in 1:n_night) {
-        delta_gray_sums[i] = 0;
+    for (i in 1:n_filt) {
+        ZPs[ref_ZP_inds[i]+1] ~ normal(0., 0.001);
     }
 
-    for (i in 1:n_delta_gray) {
-        delta_gray_sums[all_delta_gray_night_inds[i] + 1] += delta_grays[i];
-    }
 
     delta_gray_sums ~ normal(0, 0.001);
-
+    ZPs ~ normal(0, 1);
     mags ~ normal(-5, 10);
     delta_grays ~ normal(0, 2);
     R_synth_mag ~ normal(0., 0.1);
@@ -120,8 +126,16 @@ model {
 all_stan = pickle.load(open(sys.argv[1], 'rb'))
 
 n_iter = int(sys.argv[2])
+verbose = int(sys.argv[3])
 
-pfl_name = sys.argv[1].replace(".pickle", "n_iter=%05i.pickle" % n_iter)
+if verbose:
+    stan_code = stan_code.replace("XXXXX", "transformed parameters {").replace("YYYYY", "}\nmodel {")
+else:
+    stan_code = stan_code.replace("XXXXX", "model {").replace("YYYYY", "")
+    
+
+
+pfl_name = sys.argv[1].replace(".pickle", "_n_iter=%05i%s.pickle" % (n_iter, "_verbose"*verbose))
 print("sys.argv", sys.argv)
 
 
