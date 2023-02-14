@@ -2,16 +2,32 @@ import numpy as np
 import pickle
 from astropy.io import fits
 import tqdm
+import matplotlib.pyplot as plt
 from calib_functions import glob_most_recent
 import glob
 import subprocess
 from FileRead import file_to_fn
 
+def NMAD(vals):
+    return 1.4826*np.median(np.abs(vals - np.median(vals)))
 
-def get_mag_bins(fl):
+def load_fl(fl):
+    f = fits.open(fl)
+    flux = f[0].data/f[0].header["EFFTIME"]
+    crval = f[0].header["CRVAL1"]
+    cdelt = f[0].header["CDELT1"]
+    lambs = crval + cdelt*np.arange(float(len(f[0].data)))
+    obj = f[0].header["OBJECT"]
+    f.close()
+
+    return lambs, flux, obj
+    
+
+def get_mag_bins(fl, median_B_response, median_R_response):
     f = fits.open(fl)
     flux = f[0].data*1.
     errs = np.sqrt(f[1].data)
+    obj = f[0].header["OBJECT"]
 
     crval = f[0].header["CRVAL1"]
     cdelt = f[0].header["CDELT1"]
@@ -22,26 +38,33 @@ def get_mag_bins(fl):
 
     f.close()
 
+    flux /= standard_fns[obj](lambs)
+    errs /= standard_fns[obj](lambs)
 
     flux_sums = []
     flux_sum_uncs = []
     
     if lambs.min() < 4000:
+        flux *= median_B_response*lambs
+        errs *= median_B_response*lambs
+
         for filt in filts[:2]:
             inds = np.where((lambs >= filt[0])*(lambs <= filt[1]))
             flux_sums.append(flux[inds].sum())
             flux_sum_uncs.append(np.sqrt(np.dot(errs[inds], errs[inds])))
     else:
+        flux *= median_R_response*lambs
+        errs *= median_R_response*lambs
+
+
         for filt in filts[2:]:
             inds = np.where((lambs >= filt[0])*(lambs <= filt[1]))
-            len_inds = float(len(inds[0]))
-            assert len_inds > 100
+            flux_sums.append(flux[inds].sum())
+            flux_sum_uncs.append(np.sqrt(np.dot(errs[inds], errs[inds])))
 
-            flux_sums.append(flux[inds].sum()/len_inds)
-            flux_sum_uncs.append(np.sqrt(np.dot(errs[inds], errs[inds])) / len_inds)
 
-    flux_sums = np.array(flux_sums)
-    flux_sum_uncs = np.array(flux_sum_uncs)
+    flux_sums = np.array(flux_sums)/10000.
+    flux_sum_uncs = np.array(flux_sum_uncs)/10000.
 
     return dict(flux_sums = flux_sums, flux_sum_uncs = flux_sum_uncs, airmass = airmass, exptime = exptime)
 
@@ -58,18 +81,58 @@ standards_list = glob.glob("standards_txt_R22/*")
 standards_list = [item.split("/")[-1].split(".txt")[0] for item in standards_list]
 print("standards_list", standards_list)
 
-standard_fluxes = {}
+standard_fns = {}
 for fl in glob.glob("standards_txt_R22/*"):
-    ifn = file_to_fn(fl, kind = 'linear')
+    standard_fns[fl.split("/")[-1].split(".txt")[0]] = file_to_fn(fl, kind = 'linear')
 
-    for i in range(len(filts)):
-        intlambs = np.arange(filts[i][0], filts[i][1] + 1.)
-        standard_fluxes[(fl.split("/")[-1].split(".txt")[0], filt_names[i])] = np.sum(ifn(intlambs)*intlambs/100000)
+all_fls = glob_most_recent("/home/scpdata08/snfactory/snf-0303/sps/snovae/SRBregister/Prod/03-03/??/???/*_038_100_*fits")
 
-print("standard_fluxes", standard_fluxes)
+all_B_channels = []
+all_R_channels = []
+
+for fl in tqdm.tqdm(all_fls):
+    lambs, flux, obj = load_fl(fl)
+
+    if standards_list.count(obj):
+        if len(flux) < 1000:
+            assert min(lambs) < 4000
+            
+            all_B_channels.append(standard_fns[obj](lambs) / flux)
+        else:
+            assert min(lambs) > 4000
+            all_R_channels.append(standard_fns[obj](lambs) / flux)
+
+all_B_channels = np.array(all_B_channels).T
+all_R_channels = np.array(all_R_channels).T
+
+median_B_response = np.median(all_B_channels, axis = 1) # Multiply ADU by this to get ergs/cm^2/A (or ADU/s to get ergs/cm^2/s/A)
+median_R_response = np.median(all_R_channels, axis = 1)
+
+print("all_B_channels", median_B_response)
+print("all_R_channels", median_R_response)
+
+print("all_B_channels", [NMAD(item) for item in all_B_channels])
+print("all_R_channels", [NMAD(item) for item in all_R_channels])
 
 
-for fl in tqdm.tqdm(glob_most_recent("/home/scpdata08/snfactory/snf-0303/sps/snovae/SRBregister/Prod/03-03/??/???/*_038_100_*fits")):
+plt.fill_between(np.arange(len(median_B_response)),
+                 median_B_response - [NMAD(item) for item in all_B_channels],
+                 median_B_response + [NMAD(item) for item in all_B_channels])
+
+plt.fill_between(np.arange(len(median_R_response)),
+                 median_R_response - [NMAD(item) for item in all_R_channels],
+                 median_R_response + [NMAD(item) for item in all_R_channels])
+
+plt.savefig("flux_per_ADU.pdf", bbox_inches = 'tight')
+plt.close()
+
+
+print("Removing old photometry!")
+for fl in tqdm.tqdm(glob.glob("MFR_phot/*/*/*_12[UBVRI]_*")):
+    subprocess.getoutput("rm -f " + fl)
+
+
+for fl in tqdm.tqdm(all_fls):
     f = fits.open(fl)
     OBJECT = f[0].header["OBJECT"]
     f.close()
@@ -79,7 +142,7 @@ for fl in tqdm.tqdm(glob_most_recent("/home/scpdata08/snfactory/snf-0303/sps/sno
     if standards_list.count(OBJECT):
         just_fl = fl.split("/")[-1]
 
-        mag_bins = get_mag_bins(fl)
+        mag_bins = get_mag_bins(fl, median_B_response = median_B_response, median_R_response = median_R_response)
         if len(mag_bins["flux_sums"]) == 2:
             mag_names = "UB"
         else:
@@ -90,8 +153,8 @@ for fl in tqdm.tqdm(glob_most_recent("/home/scpdata08/snfactory/snf-0303/sps/sno
         for i in range(len(mag_bins["flux_sums"])):
             all_data = dict(objects = [OBJECT], nights = [just_fl[:6]], xs = [np.random.random()*0.1], ys = [np.random.random()*0.1],
                             airmasses = [mag_bins["airmass"]],
-                            fluxes = [mag_bins["flux_sums"][i]/standard_fluxes[(OBJECT, mag_names[i])]],
-                            dfluxes = [mag_bins["flux_sum_uncs"][i]/standard_fluxes[(OBJECT, mag_names[i])]], exptimes = [mag_bins["exptime"]])
+                            fluxes = [mag_bins["flux_sums"][i]],
+                            dfluxes = [mag_bins["flux_sum_uncs"][i]], exptimes = [mag_bins["exptime"]])
             
             print("all_data", all_data)
 

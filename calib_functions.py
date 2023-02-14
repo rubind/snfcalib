@@ -127,6 +127,7 @@ def read_snf_fits(the_file2, the_file4, nlamb, settings, blue_lambs, red_lambs):
 
 
 def glob_most_recent(globstr):
+    print("Globbing...")
     fls = glob.glob(globstr)
     print("Total matching", len(fls))
     prefixes = [item[:-8] for item in fls]
@@ -134,7 +135,7 @@ def glob_most_recent(globstr):
 
 
     all_fls_to_return = []
-    for prefix in unique_prefixes:
+    for prefix in tqdm.tqdm(unique_prefixes):
         fls = glob.glob(prefix + "*")
         fls.sort()
 
