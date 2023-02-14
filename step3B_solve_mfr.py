@@ -4,7 +4,7 @@ import pystan
 import time
 import tqdm
 import sys
-from statistics import mode
+from statistics import multimode
 import glob
 from FileRead import readcol
 
@@ -184,7 +184,9 @@ for obj in tqdm.tqdm(objs_with_phot):
 all_stan = make_all_stan(all_stars_to_use, objs_filts_pfls)
 
 
-modal_ZP_ind = mode(all_stan["all_ZP_inds"])
+
+modal_ZP_ind = multimode(all_stan["all_ZP_inds"])[0]
+    
 print("modal_ZP_ind", modal_ZP_ind, all_stan["all_ZP_inds"].count(modal_ZP_ind))
 modal_ZP_name = all_stan["all_ZP_names"][modal_ZP_ind]
 print("modal_ZP_name", modal_ZP_name)
