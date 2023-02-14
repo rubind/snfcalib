@@ -21,15 +21,16 @@ def initfn():
     return dict(mags = init_mags,
                 ZPs = np.random.normal(size = stan_data["n_ZP"])*0.05,
                 delta_grays = [0.0]*stan_data["n_delta_gray"],
-                sig_in = 0.02 + np.random.random(size = 8)*0.01,
-                sig_out = 0.5 + np.random.random(size = 8)*0.2,
-                out_frac = [0.05]*8,
-                atm_k = [0.05]*8)
+                sig_in = 0.02 + np.random.random(size = n_filt)*0.01,
+                sig_out = 0.5 + np.random.random(size = n_filt)*0.2,
+                out_frac = [0.05]*n_filt,
+                atm_k = [0.05]*n_filt)
 
 
 stan_code = """
 data {
-    int ref_ZP_inds[8];
+    int n_filt;
+    int ref_ZP_inds[n_filt];
 
     int n_ZP;
     int n_stars;
@@ -40,7 +41,7 @@ data {
     int <lower = 0, upper = n_stars - 1> all_star_inds[n_obs];
     int <lower = 0, upper = n_ZP - 1> all_ZP_inds[n_obs];
     int <lower = 0, upper = n_delta_gray - 1> all_delta_gray_inds[n_obs];
-    int <lower = 0, upper = 7> all_filt_inds[n_obs];
+    int <lower = 0, upper = n_filt - 1> all_filt_inds[n_obs];
     int <lower = 0, upper = n_night - 1> all_delta_gray_night_inds[n_delta_gray];
 
     vector [n_obs] all_instr_mags;
@@ -56,10 +57,10 @@ parameters {
     vector [n_delta_gray] delta_grays;
     
 
-    vector <lower = 0.002, upper = 0.05> [8] sig_in;
-    vector <lower = 0.1> [8] sig_out;
-    vector <lower = 0.005, upper = 0.15> [8] out_frac;
-    vector <lower = -0.9, upper = 0.9> [8] atm_k;
+    vector <lower = 0.002, upper = 0.05> [n_filt] sig_in;
+    vector <lower = 0.1> [n_filt] sig_out;
+    vector <lower = 0.005, upper = 0.15> [n_filt] out_frac;
+    vector <lower = -0.9, upper = 0.9> [n_filt] atm_k;
 
     vector [5] synth_mag_0;
     real <lower = 0.001> R_synth_mag;
@@ -75,7 +76,7 @@ model {
         tmp_ZPs[i] = ZPs[i];
     }
 
-    for (i in 1:8) {
+    for (i in 1:n_filt) {
         tmp_ZPs[ref_ZP_inds[i]+1] = 0;
         ZPs[ref_ZP_inds[i]+1] ~ normal(0., 0.001);
     }
@@ -131,7 +132,8 @@ for item in all_stan["all_star_names"]:
         all_stan["synth_mag_ind"].append("UBVRI".index(item[1][-1]))
     else:
         all_stan["synth_mag_ind"].append(10)
-        
+
+all_stan["n_filt"] = len(set(all_stan["all_filt_inds"]))
 
 stan_data = {}
 
