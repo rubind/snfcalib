@@ -21,10 +21,10 @@ def initfn():
     return dict(mags = init_mags,
                 ZPs = np.random.normal(size = stan_data["n_ZP"])*0.05,
                 delta_grays = [0.0]*stan_data["n_delta_gray"],
-                sig_in = 0.02 + np.random.random(size = n_filt)*0.01,
-                sig_out = 0.5 + np.random.random(size = n_filt)*0.2,
-                out_frac = [0.05]*n_filt,
-                atm_k = [0.05]*n_filt)
+                sig_in = 0.02 + np.random.random(size = stan_data["n_filt"])*0.01,
+                sig_out = 0.5 + np.random.random(size = stan_data["n_filt"])*0.2,
+                out_frac = [0.05]*stan_data["n_filt"],
+                atm_k = [0.05]*stan_data["n_filt"])
 
 
 stan_code = """
