@@ -152,7 +152,7 @@ for fl in tqdm.tqdm(all_fls):
         # MFR_phot/10/209/10_209_060_003_1_124_000_03-00_000.pickle
 
         for i in range(len(mag_bins["flux_sums"])):
-            if mag_bins["flux_sum_uncs"][i] < mag_bins["flux_sums"][i]*0.05:
+            if (mag_bins["flux_sum_uncs"][i] < mag_bins["flux_sums"][i]*0.05) and (mag_bins["flux_sum_uncs"][i] > 0) and (mag_bins["flux_sums"][i] > 0):
 
                 all_data = dict(objects = [OBJECT], nights = [just_fl[:6]], xs = [np.random.random()*0.1], ys = [np.random.random()*0.1],
                                 airmasses = [mag_bins["airmass"]],
