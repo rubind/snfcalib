@@ -10,13 +10,15 @@ import tqdm
 
 def initfn():
     init_mags = []
-    for i in range(stan_data["n_stars"]):
+    print("Init")
+    
+    for i in tqdm.trange(stan_data["n_stars"]):
         inds = np.where(np.array(stan_data["all_star_inds"]) == i)
         init_mags.append(
             np.median(np.array(stan_data["all_instr_mags"])[inds])
             )
 
-    print("init_mags", init_mags[:5])
+    print("init_mags", init_mags)
         
     return dict(mags = init_mags,
                 ZPs = np.random.normal(size = stan_data["n_ZP"])*0.05,
@@ -169,6 +171,12 @@ for key in all_stan:
     
 
 hostname = getoutput("hostname")
+
+assert sum(np.isnan(np.array(stan_data["all_instr_mags"]))) == 0
+assert sum(np.isnan(np.array(stan_data["all_instr_dmags"]))) == 0
+
+assert sum(np.isinf(np.array(stan_data["all_instr_mags"]))) == 0
+assert sum(np.isinf(np.array(stan_data["all_instr_dmags"]))) == 0
 
 
 try:
