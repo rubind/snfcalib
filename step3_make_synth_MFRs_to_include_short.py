@@ -35,6 +35,8 @@ def get_mag_bins(fl, median_B_response, median_R_response):
     airmass = f[0].header["AIRMASS"]
     exptime = f[0].header["EFFTIME"]
 
+    if exptime <= 0:
+        print("Weird EFFTIME!", fl)
 
     f.close()
 
@@ -128,8 +130,13 @@ plt.close()
 
 
 print("Removing old photometry!")
-for fl in tqdm.tqdm(glob.glob("MFR_phot/*/*/*_12[UBVRI]_*")):
-    subprocess.getoutput("rm -f " + fl)
+fls_to_remove = glob.glob("MFR_phot/*/*/*_12[UBVRI]_*")
+
+for i in tqdm.trange(100):
+    subprocess.getoutput("rm -f " + " ".join(fls_to_remove[i::100]))
+
+fls_to_remove =glob.glob("MFR_phot/*/*/*_12[UBVRI]_*")
+assert len(fls_to_remove) == 0
 
 
 for fl in tqdm.tqdm(all_fls):
@@ -152,7 +159,7 @@ for fl in tqdm.tqdm(all_fls):
         # MFR_phot/10/209/10_209_060_003_1_124_000_03-00_000.pickle
 
         for i in range(len(mag_bins["flux_sums"])):
-            if (mag_bins["flux_sum_uncs"][i] < mag_bins["flux_sums"][i]*0.05) and (mag_bins["flux_sum_uncs"][i] > 0) and (mag_bins["flux_sums"][i] > 0):
+            if (mag_bins["flux_sum_uncs"][i] < mag_bins["flux_sums"][i]*0.05) and (mag_bins["flux_sum_uncs"][i] > 0) and (mag_bins["flux_sums"][i] > 0) and (mag_bins["exptime"] > 0.25):
 
                 all_data = dict(objects = [OBJECT], nights = [just_fl[:6]], xs = [np.random.random()*0.1], ys = [np.random.random()*0.1],
                                 airmasses = [mag_bins["airmass"]],
