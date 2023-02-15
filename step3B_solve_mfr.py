@@ -152,7 +152,7 @@ def make_all_stan(all_stars_to_use, objs_filts_pfls):
 min_obs_per_star = int(sys.argv[1])
 #min_phot_per_target = int(sys.argv[2])
 #min_phot = int(sys.argv[2])
-new_pfl = "all_stan_minobsstar=%i.pickle" % (min_obs_per_star) # minphottarg=%i.pickle, min_phot_per_target)
+new_pfl = "all_stan_minobsstar=%i_%s.pickle" % (min_obs_per_star, sys.argv[2]) # minphottarg=%i.pickle, min_phot_per_target)
 
 match_str = sys.argv[2] #"?" #"[UBVRI]"
 
