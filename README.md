@@ -99,6 +99,17 @@ Solving MFR network:
 python step3_make_synth_MFRs_to_include_short.py
 python step3B_solve_mfr.py 2
 python step3C_solve_mfr.py whatever.pickle 2000
+python step4_apply_mfr.py
+
+Setting up calibration run:
+
+python step1_find_targets.py
+python step1_dummy_targets.py
+
+After running on HPC:
+
+python step3_rsync_from_hpc.py tmp.sh SNeII_nights_calib
+source tmp.sh
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 MFR filters:
