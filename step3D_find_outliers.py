@@ -8,8 +8,34 @@ from DavidsNM import save_img
 def NMAD(vals):
     return 1.4826*np.median(np.abs(vals - np.median(vals)))
 
-all_stan, stan_data, fit_params = pickle.load(open(sys.argv[1], 'rb'))
+all_stan, fit_params = pickle.load(open(sys.argv[1], 'rb'))
 
+
+for key in all_stan:
+    print("all_stan", key)
+
+for key in fit_params:
+    print("fit_params", key)
+
+    
+
+to_sort = []
+    
+for i in range(len(all_stan["all_instr_mags"])):
+    err = all_stan["all_instr_mags"][i] - np.median(fit_params["model_mags"][:,i])
+
+    if np.abs(err) > 1:
+        to_sort.append(
+            (all_stan["all_ZP_names"][all_stan["all_ZP_inds"][i]], err)
+             )
+to_sort.sort()
+
+for item in to_sort:
+    print(item)
+    
+
+        
+"""
 plt.scatter(fit_params["sig_in"], fit_params["lp__"])
 plt.savefig("sig_in.pdf")
 plt.close()
@@ -54,3 +80,4 @@ for i in range(len(all_outl_resid)):
     all_2d[j*31:(j+1)*31, k*31:(k+1)*31] = all_outl_resid[i]
 
 save_img(all_2d, "all_2d_outl_resid.fits")
+"""

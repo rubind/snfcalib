@@ -135,18 +135,20 @@ fls_to_remove = glob.glob("MFR_phot/*/*/*_12[UBVRI]_*")
 for i in tqdm.trange(100):
     subprocess.getoutput("rm -f " + " ".join(fls_to_remove[i::100]))
 
-fls_to_remove =glob.glob("MFR_phot/*/*/*_12[UBVRI]_*")
+fls_to_remove = glob.glob("MFR_phot/*/*/*_12[UBVRI]_*")
 assert len(fls_to_remove) == 0
 
 
 for fl in tqdm.tqdm(all_fls):
     f = fits.open(fl)
     OBJECT = f[0].header["OBJECT"]
+    SNR = f[0].data/np.sqrt(f[1].data)
+    
     f.close()
 
     print("OBJECT", OBJECT)
 
-    if standards_list.count(OBJECT):
+    if standards_list.count(OBJECT) and np.median(SNR) > 15:
         just_fl = fl.split("/")[-1]
 
         mag_bins = get_mag_bins(fl, median_B_response = median_B_response, median_R_response = median_R_response)
